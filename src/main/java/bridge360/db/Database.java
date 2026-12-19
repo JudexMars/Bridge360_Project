@@ -12,6 +12,15 @@ public final class Database {
         this.url = url;
     }
 
+    public boolean isReady() {
+        try {
+            return transaction(connection -> connection.isValid(2));
+        } catch (SQLException e) {
+            System.err.println("Database check failed, SQLState=" + e.getSQLState());
+            return false;
+        }
+    }
+
     @FunctionalInterface
     public interface Work<T> {
         T run(Connection connection) throws SQLException;

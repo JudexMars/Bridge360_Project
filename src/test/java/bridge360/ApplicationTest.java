@@ -49,4 +49,34 @@ class ApplicationTest {
             server.stop(0);
         }
     }
+
+    @Test
+    void resolvesOnlyKnownRolesAndCompanies(@TempDir Path dir) throws Exception {
+        var server = Application.start(0, "jdbc:h2:file:" + dir.resolve("roles"));
+        try {
+            var client = HttpClient.newHttpClient();
+            var uri = URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/me");
+            var request = HttpRequest.newBuilder(uri);
+            var text = HttpResponse.BodyHandlers.ofString();
+            assertEquals(400, client.send(request.build(), text).statusCode());
+            request.setHeader("X-Role", "admin");
+            assertEquals(400, client.send(request.build(), text).statusCode());
+            request.setHeader("X-Role", "company");
+            assertEquals(400, client.send(request.build(), text).statusCode());
+            request.setHeader("X-Company-Id", "missing");
+            assertEquals(400, client.send(request.build(), text).statusCode());
+            request.setHeader("X-Company-Id", "77");
+            assertEquals(404, client.send(request.build(), text).statusCode());
+            request.setHeader("X-Company-Id", "1");
+            var company = client.send(request.build(), text);
+            assertEquals(200, company.statusCode());
+            assertEquals("{\"role\":\"company\",\"company_id\":1}", company.body());
+            request.header("X-Company-Id", "2");
+            assertEquals(400, client.send(request.build(), text).statusCode());
+            var recruiter = HttpRequest.newBuilder(uri).header("X-Role", "recruiter").build();
+            assertEquals("{\"role\":\"recruiter\"}", client.send(recruiter, text).body());
+        } finally {
+            server.stop(0);
+        }
+    }
 }
