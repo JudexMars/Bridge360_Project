@@ -1,0 +1,65 @@
+package bridge360.hiring;
+
+import bridge360.db.Database;
+import bridge360.db.Jdbc;
+import bridge360.http.Actor;
+import bridge360.http.ApiException;
+import bridge360.relocation.JdbcChecklist;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.math.BigDecimal;
+import java.nio.file.Path;
+import java.util.Set;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+
+import static bridge360.hiring.Applications.Action.*;
+import static bridge360.http.Actor.Role.*;
+import static org.junit.jupiter.api.Assertions.*;
+
+class ConcurrencyTest {
+    @Test
+    void concurrentConfirmationsCommitExactlyOneEventAndOneChecklist(@TempDir Path dir) throws Exception {
+        var database = new Database("jdbc:h2:file:" + dir.resolve("race"));
+        var checklist = new JdbcChecklist();
+        var company = new Actor(COMPANY, 1L);
+        var recruiter = new Actor(RECRUITER, null);
+        long id = database.transaction(connection -> {
+            var owner = new Catalog(new Jdbc(connection), company);
+            var staff = new Catalog(new Jdbc(connection), recruiter);
+            var vacancy = owner.createVacancy(new Catalog.NewVacancy("Developer", "Java", 0, BigDecimal.TEN));
+            var candidate = staff.createCandidate(new Catalog.NewCandidate("Иван", "Java", 1, BigDecimal.ONE));
+            var proposal = new Applications(staff, checklist).propose(vacancy.vacancyId(), candidate.candidateId());
+            return new Applications(owner, checklist).transition(proposal.applicationId(), ACCEPT, null).applicationId();
+        });
+
+        var barrier = new CyclicBarrier(2);
+        Callable<Integer> confirm = () -> {
+            barrier.await(5, TimeUnit.SECONDS);
+            try {
+                database.transaction(c -> new Applications(new Catalog(new Jdbc(c), company), checklist)
+                        .transition(id, CONFIRM, null));
+                return 200;
+            } catch (ApiException e) {
+                return e.status();
+            }
+        };
+        var pool = Executors.newFixedThreadPool(2);
+        try {
+            var one = pool.submit(confirm);
+            var two = pool.submit(confirm);
+            assertEquals(Set.of(200, 409), Set.of(one.get(10, TimeUnit.SECONDS), two.get(10, TimeUnit.SECONDS)));
+        } finally {
+            pool.shutdownNow();
+        }
+        database.transaction(connection -> {
+            var service = new Applications(new Catalog(new Jdbc(connection), recruiter), checklist);
+            assertEquals(3, service.history(id).size());
+            assertEquals(4, service.items(id).size());
+            return null;
+        });
+    }
+}

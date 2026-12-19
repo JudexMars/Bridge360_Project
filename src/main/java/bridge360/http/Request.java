@@ -25,6 +25,14 @@ public record Request(Actor actor, Long id, byte[] payload) {
                     .setCoercion(CoercionInputShape.Boolean, CoercionAction.Fail))
             .build();
 
+    private record Empty() {}
+
+    public void requireNoFields() {
+        if (payload.length > 0) {
+            body(Empty.class);
+        }
+    }
+
     public <T> T body(Class<T> type) {
         try {
             T value = JSON.readValue(payload, type);
