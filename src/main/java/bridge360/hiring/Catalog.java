@@ -136,9 +136,12 @@ record Catalog(Jdbc db, Actor actor) {
         if (amount == null) {
             throw new ApiException(400, field + " is required");
         }
-        if (amount.signum() <= 0 || amount.stripTrailingZeros().scale() > 2
-                || amount.compareTo(BigDecimal.TEN.pow(17)) >= 0) {
-            throw new ApiException(400, field + " must be positive and fit DECIMAL(19,2)");
+        if (amount.signum() <= 0) {
+            throw new ApiException(400, field + " must be positive");
+        }
+        // Keep plain decimal explanations bounded even for exponential JSON input.
+        if (amount.precision() > 1000 || Math.abs((long) amount.scale()) > 1000) {
+            throw new ApiException(400, field + " exceeds the supported decimal range");
         }
     }
 }

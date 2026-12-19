@@ -42,6 +42,37 @@ class DatabaseTest {
     }
 
     @Test
+    void upgradePreservesExistingHiringDataAndRemovesCentRounding() throws SQLException {
+        db.transaction(connection -> {
+            confirmOffer(connection);
+            try (var sql = connection.createStatement()) {
+                sql.execute("ALTER TABLE vacancies ALTER COLUMN salary_budget_max SET DATA TYPE DECIMAL(19,2)");
+                sql.execute("ALTER TABLE candidates ALTER COLUMN salary_expectation SET DATA TYPE DECIMAL(19,2)");
+                sql.executeUpdate("UPDATE candidates SET salary_expectation = 179999.99");
+            }
+            return null;
+        });
+        new Database(url).transaction(connection -> {
+            assertEquals("1", scalar(connection, "SELECT COUNT(*) FROM candidates WHERE salary_expectation = 179999.99"));
+            assertEquals("1", scalar(connection, "SELECT COUNT(*) FROM vacancies WHERE salary_budget_max = 200000"));
+            try (var sql = connection.createStatement()) {
+                sql.executeUpdate("UPDATE candidates SET salary_expectation = 10.102");
+                sql.executeUpdate("UPDATE vacancies SET salary_budget_max = 10.101");
+            }
+            return null;
+        });
+        new Database(url).transaction(connection -> {
+            assertEquals("10.102", scalar(connection, "SELECT salary_expectation FROM candidates"));
+            assertEquals("10.101", scalar(connection, "SELECT salary_budget_max FROM vacancies"));
+            assertEquals("offer_confirmed", scalar(connection, "SELECT status FROM applications"));
+            assertEquals("3", scalar(connection, "SELECT COUNT(*) FROM application_history"));
+            assertEquals(4, checklist.findItems(connection, 1).size());
+            return null;
+        });
+        assertRejected("23513", "UPDATE vacancies SET salary_budget_max = 0");
+    }
+
+    @Test
     void restartKeepsRowsAndDoesNotOverwriteCompanies() throws SQLException {
         db.transaction(connection -> {
             try (var sql = connection.createStatement()) {

@@ -52,7 +52,29 @@ public final class Database {
         }
         try (var sql = connection.createStatement()) {
             sql.execute("RUNSCRIPT FROM 'classpath:db/schema.sql' CHARSET 'UTF-8'");
+            migrateSalaryColumn(connection, "VACANCIES", "SALARY_BUDGET_MAX");
+            migrateSalaryColumn(connection, "CANDIDATES", "SALARY_EXPECTATION");
             initialized = true;
+        }
+    }
+
+    // Older files stored DECIMAL(19,2). Inspect each column separately so a restart
+    // between the two DDL commits resumes the upgrade without rewriting the first table.
+    private static void migrateSalaryColumn(Connection connection, String table, String column) throws SQLException {
+        try (var query = connection.prepareStatement("""
+                SELECT DATA_TYPE FROM INFORMATION_SCHEMA.COLUMNS
+                WHERE TABLE_SCHEMA = CURRENT_SCHEMA AND TABLE_NAME = ? AND COLUMN_NAME = ?
+                """)) {
+            query.setString(1, table);
+            query.setString(2, column);
+            try (var rows = query.executeQuery()) {
+                if (!rows.next() || !"NUMERIC".equals(rows.getString(1))) {
+                    return;
+                }
+            }
+        }
+        try (var sql = connection.createStatement()) {
+            sql.execute("ALTER TABLE " + table + " ALTER COLUMN " + column + " SET DATA TYPE DECFLOAT(1000)");
         }
     }
 }

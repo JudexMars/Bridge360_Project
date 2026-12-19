@@ -14,7 +14,7 @@ CREATE TABLE IF NOT EXISTS vacancies (
     title VARCHAR NOT NULL CHECK (TRIM(title) <> ''),
     specialization VARCHAR NOT NULL CHECK (TRIM(specialization) <> ''),
     min_experience_years INTEGER NOT NULL CHECK (min_experience_years >= 0),
-    salary_budget_max DECIMAL(19, 2) NOT NULL CHECK (salary_budget_max > 0),
+    salary_budget_max DECFLOAT(1000) NOT NULL CHECK (salary_budget_max > 0),
     status VARCHAR NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'closed'))
 );
 
@@ -23,7 +23,7 @@ CREATE TABLE IF NOT EXISTS candidates (
     name VARCHAR NOT NULL CHECK (TRIM(name) <> ''),
     specialization VARCHAR NOT NULL CHECK (TRIM(specialization) <> ''),
     experience_years INTEGER NOT NULL CHECK (experience_years >= 0),
-    salary_expectation DECIMAL(19, 2) NOT NULL CHECK (salary_expectation > 0)
+    salary_expectation DECFLOAT(1000) NOT NULL CHECK (salary_expectation > 0)
 );
 
 CREATE TABLE IF NOT EXISTS applications (

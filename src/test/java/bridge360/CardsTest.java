@@ -81,7 +81,7 @@ class CardsTest extends ApiTest {
     void invalidCardsDoNotPersist() throws Exception {
         for (String invalid : List.of("{}", V1.replace("Java-разработчик", "   "),
                 V1.replace(" Java ", ""), V1.replace(":3,", ":-1,"), V1.replace("200000", "0"),
-                V1.replace("200000", "0.001"), V1.replace("200000", "1e25"),
+                V1.replace("200000", "-0.001"),
                 V1.replace("{", "{\"company_id\":2,"))) {
             post(C1, "/vacancies", invalid, 400);
         }
@@ -93,6 +93,25 @@ class CardsTest extends ApiTest {
         }
         post(C1, "/vacancies", V1.replace(":3,", ":0,"), 201);
         assertTrue(get(RECRUITER, "/vacancies/1/matches", 200).isEmpty());
+    }
+
+    @Test
+    void fractionalAmountsStayExactAcrossRestartAndDetermineTheRanking() throws Exception {
+        post(C1, "/vacancies", V1.replace("200000", "10.101"), 201);
+        post(RECRUITER, "/candidates", K1.replace("180000", "10.102"), 201);
+        post(RECRUITER, "/candidates", K1.replace("180000", "10.101"), 201);
+        stop();
+        start();
+        assertEquals("10.101", get(C1, "/vacancies/1", 200).path("salary_budget_max").asText());
+        assertEquals("10.102", get(RECRUITER, "/candidates/1", 200).path("salary_expectation").asText());
+        var matches = get(RECRUITER, "/vacancies/1/matches", 200);
+        assertEquals(2, matches.at("/0/candidate_id").asInt());
+        assertEquals(3, matches.at("/0/score").asInt());
+        assertEquals(1, matches.at("/1/candidate_id").asInt());
+        assertEquals(2, matches.at("/1/score").asInt());
+        assertFalse(matches.at("/1/salary/met").asBoolean());
+        post(C1, "/vacancies", V1.replace("200000", "0.001"), 201);
+        post(C1, "/vacancies", V1.replace("200000", "1e25"), 201);
     }
 
     @Test
