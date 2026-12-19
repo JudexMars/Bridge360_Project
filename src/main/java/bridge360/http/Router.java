@@ -1,5 +1,7 @@
 package bridge360.http;
 
+import bridge360.Actor;
+import bridge360.BusinessException;
 import bridge360.db.Database;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.sun.net.httpserver.HttpExchange;
@@ -49,6 +51,14 @@ public final class Router implements HttpHandler {
                 response = dispatch(exchange);
             } catch (ApiException e) {
                 response = error(e.status(), e.getMessage());
+            } catch (BusinessException e) {
+                int status = switch (e.kind()) {
+                    case INVALID -> 400;
+                    case FORBIDDEN -> 403;
+                    case NOT_FOUND -> 404;
+                    case CONFLICT -> 409;
+                };
+                response = error(status, e.getMessage());
             } catch (SQLException e) {
                 if ("23505".equals(e.getSQLState())) {
                     response = error(409, "Record already exists");
@@ -96,7 +106,7 @@ public final class Router implements HttpHandler {
             Long id = match.groupCount() == 0 ? null : Request.positiveId(match.group(1), "id");
             byte[] body = readBody(exchange);
             return database.transaction(connection -> {
-                Actor actor = Actor.resolve(exchange.getRequestHeaders(), connection);
+                Actor actor = ActorResolver.resolve(exchange.getRequestHeaders(), connection);
                 Response response = handler.handle(connection, new Request(actor, id, body));
                 // A serialization failure must roll back the mutation too.
                 return encode(response.status(), response.body());

@@ -1,18 +1,14 @@
 package bridge360.http;
 
-import com.fasterxml.jackson.annotation.JsonInclude;
-import com.fasterxml.jackson.annotation.JsonProperty;
+import bridge360.Actor;
+import bridge360.Actor.Role;
 import com.sun.net.httpserver.Headers;
 
 import java.sql.Connection;
 import java.sql.SQLException;
 
-@JsonInclude(JsonInclude.Include.NON_NULL)
-public record Actor(Role role, Long companyId) {
-    public enum Role {
-        @JsonProperty("recruiter") RECRUITER,
-        @JsonProperty("company") COMPANY
-    }
+final class ActorResolver {
+    private ActorResolver() {}
 
     static Actor resolve(Headers headers, Connection connection) throws SQLException {
         String role = required(headers, "X-Role");
@@ -41,18 +37,5 @@ public record Actor(Role role, Long companyId) {
             throw new ApiException(400, "Expected one " + name + " header");
         }
         return values.get(0);
-    }
-
-    public void requireRole(Role expected) {
-        if (role != expected) {
-            throw new ApiException(403, "Operation not permitted for this role");
-        }
-    }
-
-    /** For resources visible to all recruiters and to their owning company. */
-    public void requireCompanyAccess(long ownerId) {
-        if (role == Role.COMPANY && companyId != ownerId) {
-            throw new ApiException(403, "Resource belongs to another company");
-        }
     }
 }

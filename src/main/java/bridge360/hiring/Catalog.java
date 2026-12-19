@@ -1,9 +1,9 @@
 package bridge360.hiring;
 
+import bridge360.Actor;
+import bridge360.BusinessException;
 import bridge360.Text;
 import bridge360.db.Jdbc;
-import bridge360.http.Actor;
-import bridge360.http.ApiException;
 import bridge360.matching.CandidateMatcher;
 
 import java.math.BigDecimal;
@@ -11,8 +11,9 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
 
-import static bridge360.http.Actor.Role.COMPANY;
-import static bridge360.http.Actor.Role.RECRUITER;
+import static bridge360.Actor.Role.COMPANY;
+import static bridge360.Actor.Role.RECRUITER;
+import static bridge360.BusinessException.Kind.*;
 
 record Catalog(Jdbc db, Actor actor) {
     record NewVacancy(String title, String specialization, Integer minExperienceYears, BigDecimal salaryBudgetMax) {}
@@ -22,7 +23,7 @@ record Catalog(Jdbc db, Actor actor) {
                    int minExperienceYears, BigDecimal salaryBudgetMax, String status) {
         void requireOpen() {
             if (!status.equals("open")) {
-                throw new ApiException(409, "Vacancy is closed");
+                throw new BusinessException(CONFLICT, "Vacancy is closed");
             }
         }
     }
@@ -75,19 +76,19 @@ record Catalog(Jdbc db, Actor actor) {
 
     private Vacancy loadVacancy(long id, boolean lock) throws SQLException {
         Vacancy vacancy = db.first("SELECT * FROM vacancies WHERE id = ?" + (lock ? " FOR UPDATE" : ""),
-                Catalog::readVacancy, id).orElseThrow(() -> new ApiException(404, "Vacancy not found"));
+                Catalog::readVacancy, id).orElseThrow(() -> new BusinessException(NOT_FOUND, "Vacancy not found"));
         actor.requireCompanyAccess(vacancy.companyId());
         return vacancy;
     }
 
     Candidate candidate(long id) throws SQLException {
         Candidate candidate = db.first("SELECT * FROM candidates WHERE id = ?", Catalog::readCandidate, id)
-                .orElseThrow(() -> new ApiException(404, "Candidate not found"));
+                .orElseThrow(() -> new BusinessException(NOT_FOUND, "Candidate not found"));
         if (actor.role() == COMPANY && db.first("""
                 SELECT 1 FROM applications a JOIN vacancies v ON v.id = a.vacancy_id
                 WHERE a.candidate_id = ? AND v.company_id = ?
                 """, row -> true, id, actor.companyId()).isEmpty()) {
-            throw new ApiException(403, "Candidate was not proposed to this company");
+            throw new BusinessException(FORBIDDEN, "Candidate was not proposed to this company");
         }
         return candidate;
     }
@@ -118,30 +119,30 @@ record Catalog(Jdbc db, Actor actor) {
     static String text(String value, String field) {
         String normalized = value == null ? "" : Text.stripEdges(value);
         if (normalized.isEmpty()) {
-            throw new ApiException(400, field + " is required");
+            throw new BusinessException(INVALID, field + " is required");
         }
         return normalized;
     }
 
     private static void validateYears(Integer years, String field) {
         if (years == null) {
-            throw new ApiException(400, field + " is required");
+            throw new BusinessException(INVALID, field + " is required");
         }
         if (years < 0) {
-            throw new ApiException(400, field + " must be non-negative");
+            throw new BusinessException(INVALID, field + " must be non-negative");
         }
     }
 
     private static void validateSalary(BigDecimal amount, String field) {
         if (amount == null) {
-            throw new ApiException(400, field + " is required");
+            throw new BusinessException(INVALID, field + " is required");
         }
         if (amount.signum() <= 0) {
-            throw new ApiException(400, field + " must be positive");
+            throw new BusinessException(INVALID, field + " must be positive");
         }
         // Keep plain decimal explanations bounded even for exponential JSON input.
         if (amount.precision() > 1000 || Math.abs((long) amount.scale()) > 1000) {
-            throw new ApiException(400, field + " exceeds the supported decimal range");
+            throw new BusinessException(INVALID, field + " exceeds the supported decimal range");
         }
     }
 }

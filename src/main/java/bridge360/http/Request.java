@@ -1,5 +1,6 @@
 package bridge360.http;
 
+import bridge360.Actor;
 import com.fasterxml.jackson.core.StreamReadFeature;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.MapperFeature;

@@ -3,7 +3,7 @@ package bridge360.http;
 public record Response(int status, Object body) {
     public Response {
         if (status != 200 && status != 201) {
-            throw new IllegalArgumentException("Use ApiException for errors so the transaction rolls back");
+            throw new IllegalArgumentException("Throw an exception for errors so the transaction rolls back");
         }
     }
 

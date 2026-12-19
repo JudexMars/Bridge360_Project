@@ -1,8 +1,8 @@
 package bridge360.hiring;
 
+import bridge360.Actor;
+import bridge360.BusinessException;
 import bridge360.db.Jdbc;
-import bridge360.http.Actor;
-import bridge360.http.ApiException;
 import bridge360.relocation.JdbcChecklist;
 
 import java.sql.SQLException;
@@ -10,8 +10,9 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Locale;
 
-import static bridge360.http.Actor.Role.COMPANY;
-import static bridge360.http.Actor.Role.RECRUITER;
+import static bridge360.Actor.Role.COMPANY;
+import static bridge360.Actor.Role.RECRUITER;
+import static bridge360.BusinessException.Kind.*;
 
 final class Applications {
     enum Action {
@@ -54,10 +55,10 @@ final class Applications {
     Application propose(long vacancyId, Long candidateId) throws SQLException {
         actor.requireRole(RECRUITER);
         if (candidateId == null) {
-            throw new ApiException(400, "candidate_id is required");
+            throw new BusinessException(INVALID, "candidate_id is required");
         }
         if (candidateId <= 0) {
-            throw new ApiException(400, "Expected a positive candidate_id");
+            throw new BusinessException(INVALID, "Expected a positive candidate_id");
         }
         catalog.lockOpenVacancy(vacancyId);
         catalog.candidate(candidateId);
@@ -84,7 +85,7 @@ final class Applications {
         catalog.lockOpenVacancy(vacancyId);
         Application current = application(id);
         if (!action.from.equals(current.status())) {
-            throw new ApiException(409, "Cannot change status from " + current.status() + " to " + action.to);
+            throw new BusinessException(CONFLICT, "Cannot change status from " + current.status() + " to " + action.to);
         }
         String rejection = action == Action.REJECT ? Catalog.text(reason, "reason") : null;
         db.update("UPDATE applications SET status = ? WHERE id = ?", action.to, id);
@@ -100,7 +101,7 @@ final class Applications {
         catalog.lockOpenVacancy(id);
         if (db.first("SELECT 1 FROM applications WHERE vacancy_id = ? AND status = 'started'",
                 row -> true, id).isEmpty()) {
-            throw new ApiException(409, "No candidate has started work");
+            throw new BusinessException(CONFLICT, "No candidate has started work");
         }
         db.update("UPDATE vacancies SET status = 'closed' WHERE id = ?", id);
         return catalog.vacancy(id);
@@ -120,7 +121,7 @@ final class Applications {
         actor.requireRole(RECRUITER);
         var items = checklist.findItems(db.connection(), id);
         if (items.isEmpty()) {
-            throw new ApiException(404, "Checklist not found");
+            throw new BusinessException(NOT_FOUND, "Checklist not found");
         }
         return items.stream().map(item -> new ChecklistItem(id, item.name(), item.completed())).toList();
     }
@@ -128,20 +129,20 @@ final class Applications {
     List<ChecklistItem> complete(long id, String name) throws SQLException {
         actor.requireRole(RECRUITER);
         if (!checklist.completeItem(db.connection(), id, Catalog.text(name, "item_name"))) {
-            throw new ApiException(404, "Checklist item not found");
+            throw new BusinessException(NOT_FOUND, "Checklist item not found");
         }
         return items(id);
     }
 
     private long vacancyId(long id) throws SQLException {
         return db.first("SELECT vacancy_id FROM applications WHERE id = ?", row -> row.getLong(1), id)
-                .orElseThrow(() -> new ApiException(404, "Application not found"));
+                .orElseThrow(() -> new BusinessException(NOT_FOUND, "Application not found"));
     }
 
     private Application application(long id) throws SQLException {
         return db.first("SELECT * FROM applications WHERE id = ?", row -> new Application(id,
                 row.getLong("vacancy_id"), row.getLong("candidate_id"), row.getString("status")), id)
-                .orElseThrow(() -> new ApiException(404, "Application not found"));
+                .orElseThrow(() -> new BusinessException(NOT_FOUND, "Application not found"));
     }
 
     private void recordEvent(long id, String from, String to, String reason) throws SQLException {

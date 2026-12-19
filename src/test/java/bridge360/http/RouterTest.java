@@ -15,7 +15,7 @@ import java.net.http.HttpResponse;
 import java.nio.file.Path;
 import java.util.Map;
 
-import static bridge360.http.Actor.Role.COMPANY;
+import static bridge360.Actor.Role.COMPANY;
 import static org.junit.jupiter.api.Assertions.*;
 
 class RouterTest {

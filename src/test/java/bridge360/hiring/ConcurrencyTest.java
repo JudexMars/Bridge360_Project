@@ -1,23 +1,25 @@
 package bridge360.hiring;
 
+import bridge360.Actor;
+import bridge360.BusinessException;
 import bridge360.db.Database;
 import bridge360.db.Jdbc;
-import bridge360.http.Actor;
-import bridge360.http.ApiException;
 import bridge360.relocation.JdbcChecklist;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.math.BigDecimal;
 import java.nio.file.Path;
-import java.util.Set;
+import java.sql.SQLException;
+import java.util.concurrent.BrokenBarrierException;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
+import static bridge360.Actor.Role.*;
 import static bridge360.hiring.Applications.Action.*;
-import static bridge360.http.Actor.Role.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ConcurrencyTest {
@@ -42,21 +44,32 @@ class ConcurrencyTest {
         });
 
         var barrier = new CyclicBarrier(2);
-        Callable<Integer> confirm = () -> {
-            barrier.await(5, TimeUnit.SECONDS);
+        Callable<Boolean> confirm = () -> {
             try {
-                database.transaction(c -> new Applications(new Catalog(new Jdbc(c), company), checklist)
-                        .transition(id, CONFIRM, null));
-                return 200;
-            } catch (ApiException e) {
-                return e.status();
+                database.transaction(c -> {
+                    // Both workers must hold a connection before either starts the transition.
+                    try {
+                        barrier.await(5, TimeUnit.SECONDS);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        throw new SQLException(e);
+                    } catch (BrokenBarrierException | TimeoutException e) {
+                        throw new SQLException(e);
+                    }
+                    return new Applications(new Catalog(new Jdbc(c), company), checklist)
+                            .transition(id, CONFIRM, null);
+                });
+                return true;
+            } catch (BusinessException e) {
+                assertEquals(BusinessException.Kind.CONFLICT, e.kind());
+                return false;
             }
         };
         var pool = Executors.newFixedThreadPool(2);
         try {
             var one = pool.submit(confirm);
             var two = pool.submit(confirm);
-            assertEquals(Set.of(200, 409), Set.of(one.get(10, TimeUnit.SECONDS), two.get(10, TimeUnit.SECONDS)));
+            assertNotEquals(one.get(10, TimeUnit.SECONDS), two.get(10, TimeUnit.SECONDS));
         } finally {
             pool.shutdownNow();
         }
