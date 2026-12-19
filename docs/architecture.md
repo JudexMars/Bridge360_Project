@@ -6,7 +6,7 @@
 
 ```mermaid
 flowchart LR
-    Client[HTTP-клиент] --> Router[Router и Actor]
+    Client[HTTP-клиент] --> Router[Router и ActorResolver]
     Router --> Handler[HiringApi]
     Handler --> Catalog[Карточки]
     Handler --> Applications[Найм]
@@ -21,6 +21,8 @@ flowchart LR
 
 [Router](../src/main/java/bridge360/http/Router.java) выбирает путь и метод. Для прикладных запросов он открывает транзакцию, определяет роль и проверяет существование компании. [HiringApi](../src/main/java/bridge360/hiring/HiringApi.java) разбирает тело и передаёт управление операциям найма. [Catalog](../src/main/java/bridge360/hiring/Catalog.java) проверяет поля, владельца и доступ к кандидатам. [Алгоритм подбора](../src/main/java/bridge360/matching/RuleBasedCandidateMatcher.java) работает с данными в памяти. [Analytics](../src/main/java/bridge360/hiring/Analytics.java) ограничивает выборку доступными вакансиями и считает текущие состояния.
 
+[Application](../src/main/java/bridge360/Application.java) обслуживает HTTP-запросы в четырёх потоках. Встроенный пул H2 выдаёт соединение на время транзакции. При остановке приложение завершает обработку запросов и освобождает пул. [ActorResolver](../src/main/java/bridge360/http/ActorResolver.java) разбирает заголовки и проверяет компанию, [Actor](../src/main/java/bridge360/Actor.java) проверяет роль и принадлежность данных. Логика найма сообщает о нарушении правила через [BusinessException](../src/main/java/bridge360/BusinessException.java), а Router выбирает код HTTP.
+
 ## Связи в БД
 
 ```mermaid
@@ -32,7 +34,7 @@ erDiagram
     applications ||--o{ relocation_items : requires
 ```
 
-[Схема H2](../src/main/resources/db/schema.sql) запускается до первой прикладной транзакции. При старте добавляются только недостающие компании. Повторный запуск сохраняет данные. DDL создаёт отсутствующие таблицы, изменение существующей структуры требует отдельной миграции.
+[Схема H2](../src/main/resources/db/schema.sql) запускается до первой прикладной транзакции. При старте добавляются только недостающие компании. Повторный запуск сохраняет данные. Для старых баз [Database](../src/main/java/bridge360/db/Database.java) проверяет типы столбцов бюджета и ожиданий и меняет DECIMAL(19,2) на DECFLOAT(1000). Существующие значения сохраняются. Если процесс остановится между двумя операциями DDL, при следующем запуске сервис обновит оставшийся столбец. Новые базы сразу используют нужный тип.
 
 - Вакансия содержит условия и ID владельца. Кандидат хранит специализацию, стаж и зарплатные ожидания.
 - Кандидатура связывает вакансии с кандидатами. Ограничение уникальности на `(vacancy_id, candidate_id)` исключает повтор пары даже после отказа.
