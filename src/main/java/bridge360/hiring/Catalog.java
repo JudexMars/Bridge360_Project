@@ -15,8 +15,8 @@ import static bridge360.http.Actor.Role.COMPANY;
 import static bridge360.http.Actor.Role.RECRUITER;
 
 record Catalog(Jdbc db, Actor actor) {
-    record NewVacancy(String title, String specialization, int minExperienceYears, BigDecimal salaryBudgetMax) {}
-    record NewCandidate(String name, String specialization, int experienceYears, BigDecimal salaryExpectation) {}
+    record NewVacancy(String title, String specialization, Integer minExperienceYears, BigDecimal salaryBudgetMax) {}
+    record NewCandidate(String name, String specialization, Integer experienceYears, BigDecimal salaryExpectation) {}
 
     record Vacancy(long vacancyId, long companyId, String title, String specialization,
                    int minExperienceYears, BigDecimal salaryBudgetMax, String status) {
@@ -32,7 +32,8 @@ record Catalog(Jdbc db, Actor actor) {
 
     Vacancy createVacancy(NewVacancy input) throws SQLException {
         actor.requireRole(COMPANY);
-        validate(input.minExperienceYears(), input.salaryBudgetMax());
+        validateYears(input.minExperienceYears(), "min_experience_years");
+        validateSalary(input.salaryBudgetMax(), "salary_budget_max");
         long id = db.insert("""
                 INSERT INTO vacancies (company_id, title, specialization, min_experience_years, salary_budget_max)
                 VALUES (?, ?, ?, ?, ?)
@@ -43,7 +44,8 @@ record Catalog(Jdbc db, Actor actor) {
 
     Candidate createCandidate(NewCandidate input) throws SQLException {
         actor.requireRole(RECRUITER);
-        validate(input.experienceYears(), input.salaryExpectation());
+        validateYears(input.experienceYears(), "experience_years");
+        validateSalary(input.salaryExpectation(), "salary_expectation");
         long id = db.insert("""
                 INSERT INTO candidates (name, specialization, experience_years, salary_expectation)
                 VALUES (?, ?, ?, ?)
@@ -121,13 +123,22 @@ record Catalog(Jdbc db, Actor actor) {
         return normalized;
     }
 
-    private static void validate(int years, BigDecimal amount) {
-        if (years < 0) {
-            throw new ApiException(400, "Experience must be non-negative");
+    private static void validateYears(Integer years, String field) {
+        if (years == null) {
+            throw new ApiException(400, field + " is required");
         }
-        if (amount == null || amount.signum() <= 0 || amount.stripTrailingZeros().scale() > 2
+        if (years < 0) {
+            throw new ApiException(400, field + " must be non-negative");
+        }
+    }
+
+    private static void validateSalary(BigDecimal amount, String field) {
+        if (amount == null) {
+            throw new ApiException(400, field + " is required");
+        }
+        if (amount.signum() <= 0 || amount.stripTrailingZeros().scale() > 2
                 || amount.compareTo(BigDecimal.TEN.pow(17)) >= 0) {
-            throw new ApiException(400, "Salary must be positive and fit DECIMAL(19,2)");
+            throw new ApiException(400, field + " must be positive and fit DECIMAL(19,2)");
         }
     }
 }

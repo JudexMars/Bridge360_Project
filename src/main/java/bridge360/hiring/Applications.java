@@ -31,7 +31,7 @@ final class Applications {
         }
     }
 
-    record Proposal(long candidateId) {}
+    record Proposal(Long candidateId) {}
     record Rejection(String reason) {}
     record ChecklistItem(long applicationId, String itemName, boolean completed) {}
     record Completion(String itemName) {}
@@ -51,8 +51,11 @@ final class Applications {
         this.checklist = checklist;
     }
 
-    Application propose(long vacancyId, long candidateId) throws SQLException {
+    Application propose(long vacancyId, Long candidateId) throws SQLException {
         actor.requireRole(RECRUITER);
+        if (candidateId == null) {
+            throw new ApiException(400, "candidate_id is required");
+        }
         if (candidateId <= 0) {
             throw new ApiException(400, "Expected a positive candidate_id");
         }

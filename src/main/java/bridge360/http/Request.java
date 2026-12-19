@@ -6,6 +6,8 @@ import com.fasterxml.jackson.databind.MapperFeature;
 import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 import com.fasterxml.jackson.databind.cfg.CoercionAction;
 import com.fasterxml.jackson.databind.cfg.CoercionInputShape;
+import com.fasterxml.jackson.databind.exc.MismatchedInputException;
+import com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException;
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.fasterxml.jackson.databind.type.LogicalType;
 
@@ -28,20 +30,34 @@ public record Request(Actor actor, Long id, byte[] payload) {
     private record Empty() {}
 
     public void requireNoFields() {
+        requireNoFields(payload);
+    }
+
+    static void requireNoFields(byte[] payload) {
         if (payload.length > 0) {
-            body(Empty.class);
+            parse(payload, Empty.class);
         }
     }
 
     public <T> T body(Class<T> type) {
+        return parse(payload, type);
+    }
+
+    private static <T> T parse(byte[] payload, Class<T> type) {
         try {
             T value = JSON.readValue(payload, type);
             if (value == null) {
                 throw new ApiException(400, "JSON body is required");
             }
             return value;
+        } catch (UnrecognizedPropertyException e) {
+            String name = e.getPropertyName();
+            throw new ApiException(400, name.matches("[a-zA-Z0-9_]{1,64}") ? "Unknown field " + name : "Unknown field");
+        } catch (MismatchedInputException e) {
+            String field = e.getPath().isEmpty() ? null : e.getPath().get(0).getFieldName();
+            throw new ApiException(400, field == null ? "Expected one JSON object" : "Invalid value for " + field);
         } catch (IOException e) {
-            throw new ApiException(400, "Invalid JSON or unexpected field type");
+            throw new ApiException(400, "Invalid JSON");
         }
     }
 

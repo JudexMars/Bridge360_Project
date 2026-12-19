@@ -8,6 +8,33 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class CardsTest extends ApiTest {
     @Test
+    void missingNumbersIdentifyTheRequiredField() throws Exception {
+        for (String field : List.of("min_experience_years", "salary_budget_max", "experience_years", "salary_expectation")) {
+            boolean vacancy = V1.contains("\"" + field + "\"");
+            String json = (vacancy ? V1 : K1).replaceFirst(",\"" + field + "\":[0-9]+", "");
+            var result = post(vacancy ? C1 : RECRUITER, vacancy ? "/vacancies" : "/candidates", json, 400);
+            assertEquals(field + " is required", result.path("error").asText());
+        }
+    }
+
+    @Test
+    void invalidTypeAndUnknownFieldGiveDistinctErrorsWithoutEchoingValues() throws Exception {
+        var type = post(RECRUITER, "/candidates", K1.replace(":4,", ":\"bad-value\","), 400);
+        assertEquals("Invalid value for experience_years", type.path("error").asText());
+        var extra = post(C1, "/vacancies", V1.replace("{", "{\"company_id\":99,"), 400);
+        assertEquals("Unknown field company_id", extra.path("error").asText());
+        assertTrue(get(C1, "/vacancies", 200).isEmpty());
+    }
+
+    @Test
+    void getRejectsUnexpectedFieldsLikeOtherActionsWithoutInputs() throws Exception {
+        post(C1, "/vacancies", V1, 201);
+        call(C1, "GET", "/vacancies/1", "{\"unexpected\":1}", 400);
+        call(C1, "GET", "/vacancies/1", "{}", 200);
+        call(C1, "GET", "/health", "{\"unexpected\":1}", 400);
+    }
+
+    @Test
     void nonBreakingSpacesCannotStandInForCardFields() throws Exception {
         post(C1, "/vacancies", V1.replace("Java-разработчик", "\u00a0"), 400);
         post(C1, "/vacancies", V1.replace(" Java ", "\u202f"), 400);

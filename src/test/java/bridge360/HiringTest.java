@@ -28,6 +28,13 @@ class HiringTest extends ApiTest {
     }
 
     @Test
+    void missingCandidateIdNamesTheFieldAndCreatesNoOffer() throws Exception {
+        var result = post(RECRUITER, OFFERS, "{}", 400);
+        assertEquals("candidate_id is required", result.path("error").asText());
+        assertTrue(get(C1, OFFERS, 200).isEmpty());
+    }
+
+    @Test
     void proposalGivesOnlyTheOwnerAccessAndThePairIsUnique() throws Exception {
         get(C1, "/candidates/1", 403);
         var offer = propose(1, 201);

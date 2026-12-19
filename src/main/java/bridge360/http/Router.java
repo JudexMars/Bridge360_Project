@@ -77,6 +77,7 @@ public final class Router implements HttpHandler {
             if (!method.equals("GET")) {
                 return methodNotAllowed(exchange, "GET");
             }
+            readBody(exchange);
             return database.isReady() ? encode(200, Map.of("status", "ok"))
                     : error(503, "Database unavailable");
         }
@@ -93,10 +94,7 @@ public final class Router implements HttpHandler {
             }
 
             Long id = match.groupCount() == 0 ? null : Request.positiveId(match.group(1), "id");
-            byte[] body = exchange.getRequestBody().readNBytes(MAX_BODY_BYTES + 1);
-            if (body.length > MAX_BODY_BYTES) {
-                throw new ApiException(413, "Request body too large");
-            }
+            byte[] body = readBody(exchange);
             return database.transaction(connection -> {
                 Actor actor = Actor.resolve(exchange.getRequestHeaders(), connection);
                 Response response = handler.handle(connection, new Request(actor, id, body));
@@ -105,6 +103,17 @@ public final class Router implements HttpHandler {
             });
         }
         return error(404, "Route not found");
+    }
+
+    private static byte[] readBody(HttpExchange exchange) throws IOException {
+        byte[] body = exchange.getRequestBody().readNBytes(MAX_BODY_BYTES + 1);
+        if (body.length > MAX_BODY_BYTES) {
+            throw new ApiException(413, "Request body too large");
+        }
+        if (exchange.getRequestMethod().equals("GET")) {
+            Request.requireNoFields(body);
+        }
+        return body;
     }
 
     private Encoded methodNotAllowed(HttpExchange exchange, String allowed) {
