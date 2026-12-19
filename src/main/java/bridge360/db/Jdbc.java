@@ -1,0 +1,68 @@
+package bridge360.db;
+
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+/** A request-scoped view of the connection owned by Database.transaction. */
+public record Jdbc(Connection connection) {
+    @FunctionalInterface
+    public interface Row<T> {
+        T read(ResultSet row) throws SQLException;
+    }
+
+    public <T> List<T> list(String query, Row<T> mapper, Object... args) throws SQLException {
+        try (var sql = connection.prepareStatement(query)) {
+            bind(sql, args);
+            try (var rows = sql.executeQuery()) {
+                List<T> result = new ArrayList<>();
+                while (rows.next()) {
+                    result.add(mapper.read(rows));
+                }
+                return result;
+            }
+        }
+    }
+
+    public <T> Optional<T> first(String query, Row<T> mapper, Object... args) throws SQLException {
+        try (var sql = connection.prepareStatement(query)) {
+            bind(sql, args);
+            try (var rows = sql.executeQuery()) {
+                return rows.next() ? Optional.of(mapper.read(rows)) : Optional.empty();
+            }
+        }
+    }
+
+    public long insert(String query, Object... args) throws SQLException {
+        try (var sql = connection.prepareStatement(query, Statement.RETURN_GENERATED_KEYS)) {
+            bind(sql, args);
+            sql.executeUpdate();
+            try (var keys = sql.getGeneratedKeys()) {
+                if (!keys.next()) {
+                    throw new SQLException("Missing generated id");
+                }
+                return keys.getLong(1);
+            }
+        }
+    }
+
+    public void update(String query, Object... args) throws SQLException {
+        try (var sql = connection.prepareStatement(query)) {
+            bind(sql, args);
+            if (sql.executeUpdate() != 1) {
+                throw new SQLException("Expected a single affected row");
+            }
+        }
+    }
+
+    private static void bind(PreparedStatement sql, Object[] args) throws SQLException {
+        for (int i = 0; i < args.length; i++) {
+            sql.setObject(i + 1, args[i]);
+        }
+    }
+}

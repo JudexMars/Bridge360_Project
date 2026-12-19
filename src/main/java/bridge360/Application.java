@@ -1,6 +1,7 @@
 package bridge360;
 
 import bridge360.db.Database;
+import bridge360.hiring.HiringApi;
 import bridge360.http.Response;
 import bridge360.http.Router;
 import com.sun.net.httpserver.HttpServer;
@@ -23,6 +24,7 @@ public final class Application {
         var router = new Router(database);
         router.add("GET", "/me", (connection, request) -> Response.ok(request.actor()));
 
+        HiringApi.register(router);
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", port), 0);
         server.createContext("/", router);
         server.start();

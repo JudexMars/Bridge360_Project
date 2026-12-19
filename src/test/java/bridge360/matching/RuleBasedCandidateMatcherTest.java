@@ -16,8 +16,8 @@ class RuleBasedCandidateMatcherTest {
         var matches = new RuleBasedCandidateMatcher().match(
                 new Requirements(" Java ", 3, new BigDecimal("200000")),
                 List.of(new Candidate(3, "QA", 1, new BigDecimal("230000")),
-                        new Candidate(2, "QA", 3, new BigDecimal("230000")),
                         new Candidate(4, "java", 1, new BigDecimal("230000")),
+                        new Candidate(2, "QA", 3, new BigDecimal("230000")),
                         new Candidate(1, "jAvA", 3, new BigDecimal("200000.00"))));
 
         assertEquals(List.of(1L, 2L, 4L, 3L), matches.stream().map(Match::candidateId).toList());
