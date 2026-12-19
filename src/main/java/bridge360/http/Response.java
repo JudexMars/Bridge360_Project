@@ -7,6 +7,12 @@ public record Response(int status, Object body) {
         }
     }
 
+    record Csv(String content) {}
+
+    public static Response csv(String content) {
+        return ok(new Csv(content));
+    }
+
     public static Response ok(Object body) {
         return new Response(200, body);
     }

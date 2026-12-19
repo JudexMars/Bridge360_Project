@@ -47,6 +47,11 @@ public final class HiringApi {
                 Response.ok(applications(c, r).items(r.id())));
         router.add("PATCH", "/applications/{id}/checklist", (c, r) ->
                 Response.ok(applications(c, r).complete(r.id(), r.body(Applications.Completion.class).itemName())));
+
+        router.add("GET", "/analytics", (c, r) -> Response.ok(new Analytics(catalog(c, r)).summary()));
+        router.add("GET", "/analytics/vacancies", (c, r) -> Response.ok(new Analytics(catalog(c, r)).byVacancy()));
+        router.add("GET", "/vacancies/{id}/applications.csv", (c, r) ->
+                Response.csv(new Analytics(catalog(c, r)).csv(r.id())));
     }
 
     private static Router.Handler transition(Applications.Action action) {

@@ -6,6 +6,7 @@ import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.LinkedHashMap;
@@ -57,7 +58,10 @@ public final class Router implements HttpHandler {
                 response = error(500, "Internal server error");
             }
 
-            exchange.getResponseHeaders().set("Content-Type", "application/json; charset=utf-8");
+            exchange.getResponseHeaders().set("Content-Type", response.contentType() + "; charset=utf-8");
+            if (response.contentType().equals("text/csv")) {
+                exchange.getResponseHeaders().set("Content-Disposition", "attachment; filename=applications.csv");
+            }
             exchange.sendResponseHeaders(response.status(), response.bytes().length);
             exchange.getResponseBody().write(response.bytes());
         }
@@ -105,15 +109,18 @@ public final class Router implements HttpHandler {
         return error(405, "Method not allowed");
     }
 
-    private record Encoded(int status, byte[] bytes) {}
+    private record Encoded(int status, String contentType, byte[] bytes) {}
 
     private Encoded error(int status, String message) {
         return encode(status, Map.of("error", message));
     }
 
     private Encoded encode(int status, Object body) {
+        if (body instanceof Response.Csv csv) {
+            return new Encoded(status, "text/csv", csv.content().getBytes(StandardCharsets.UTF_8));
+        }
         try {
-            return new Encoded(status, Request.JSON.writeValueAsBytes(body));
+            return new Encoded(status, "application/json", Request.JSON.writeValueAsBytes(body));
         } catch (JsonProcessingException e) {
             throw new IllegalStateException("Cannot serialize response", e);
         }
