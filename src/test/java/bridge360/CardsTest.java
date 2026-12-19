@@ -8,6 +8,29 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class CardsTest extends ApiTest {
     @Test
+    void nonBreakingSpacesCannotStandInForCardFields() throws Exception {
+        post(C1, "/vacancies", V1.replace("Java-разработчик", "\u00a0"), 400);
+        post(C1, "/vacancies", V1.replace(" Java ", "\u202f"), 400);
+        post(RECRUITER, "/candidates", K1.replace("Иван", " \u00a0\u202f"), 400);
+        post(RECRUITER, "/candidates", K1.replace("java", "\u2007"), 400);
+        assertTrue(get(C1, "/vacancies", 200).isEmpty());
+        post(C1, "/vacancies", V1, 201);
+        assertTrue(get(RECRUITER, "/vacancies/1/matches", 200).isEmpty());
+    }
+
+    @Test
+    void cardsTrimUnicodeEdgesButKeepInternalSpaces() throws Exception {
+        post(C1, "/vacancies", V1.replace(" Java ", "\u202f Java\u00a0"), 201);
+        post(RECRUITER, "/candidates", K1.replace("java", "\u00a0jAvA\u202f")
+                .replace("Иван", "\u00a0Иван  Петров\u202f"), 201);
+        var card = get(RECRUITER, "/candidates/1", 200);
+        assertEquals("Иван  Петров", card.path("name").asText());
+        assertEquals("jAvA", card.path("specialization").asText());
+        assertEquals("Java", get(C1, "/vacancies/1", 200).path("specialization").asText());
+        assertEquals(3, get(RECRUITER, "/vacancies/1/matches", 200).at("/0/score").asInt());
+    }
+
+    @Test
     void cardsAreVisibleOnlyToTheirAudience() throws Exception {
         seed();
         var vacancy = get(C1, "/vacancies/1", 200);

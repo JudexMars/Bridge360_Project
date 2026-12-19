@@ -12,6 +12,15 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class RuleBasedCandidateMatcherTest {
     @Test
+    void unicodeEdgesInExistingRecordsDoNotChangeScoreOrExplanation() {
+        var match = new RuleBasedCandidateMatcher().match(
+                new Requirements("\u00a0Java ", 0, BigDecimal.TEN),
+                List.of(new Candidate(1, "JAVA\u202f", 0, BigDecimal.TEN))).get(0);
+        assertEquals(3, match.score());
+        assertTrue(match.specialization().explanation().contains("JAVA, требуется Java."));
+    }
+
+    @Test
     void scoresAllCriteriaAndOrdersTiesById() {
         var matches = new RuleBasedCandidateMatcher().match(
                 new Requirements(" Java ", 3, new BigDecimal("200000")),

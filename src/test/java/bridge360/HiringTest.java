@@ -57,6 +57,21 @@ class HiringTest extends ApiTest {
     }
 
     @Test
+    void blankUnicodeReasonPreservesProposalAndAllowsRetry() throws Exception {
+        propose(1, 201);
+        var before = get(C1, HISTORY, 200);
+        for (String space : List.of("\u00a0", "\u202f", " \u2007 ")) {
+            post(C1, FIRST + "/reject", "{\"reason\":\"" + space + "\"}", 400);
+        }
+        assertEquals(before, get(C1, HISTORY, 200));
+        assertEquals("proposed", get(C1, OFFERS, 200).at("/0/status").asText());
+        post(C1, FIRST + "/reject", "{\"reason\":\"\u00a0Нет опыта\u202f\"}", 200);
+        var after = get(C1, HISTORY, 200);
+        assertEquals(2, after.size());
+        assertEquals("Нет опыта", after.at("/1/reason").asText());
+    }
+
+    @Test
     void rejectionIsTerminalWithReasonAndNoHistoryForErrors() throws Exception {
         propose(1, 201);
         post(C1, FIRST + "/confirm-offer", "", 409);

@@ -1,5 +1,6 @@
 package bridge360.hiring;
 
+import bridge360.Text;
 import bridge360.db.Jdbc;
 import bridge360.http.Actor;
 import bridge360.http.ApiException;
@@ -31,22 +32,22 @@ record Catalog(Jdbc db, Actor actor) {
 
     Vacancy createVacancy(NewVacancy input) throws SQLException {
         actor.requireRole(COMPANY);
-        validate(input.specialization(), input.minExperienceYears(), input.salaryBudgetMax());
+        validate(input.minExperienceYears(), input.salaryBudgetMax());
         long id = db.insert("""
                 INSERT INTO vacancies (company_id, title, specialization, min_experience_years, salary_budget_max)
                 VALUES (?, ?, ?, ?, ?)
-                """, actor.companyId(), text(input.title(), "title"), input.specialization().strip(),
+                """, actor.companyId(), text(input.title(), "title"), text(input.specialization(), "specialization"),
                 input.minExperienceYears(), input.salaryBudgetMax());
         return vacancy(id);
     }
 
     Candidate createCandidate(NewCandidate input) throws SQLException {
         actor.requireRole(RECRUITER);
-        validate(input.specialization(), input.experienceYears(), input.salaryExpectation());
+        validate(input.experienceYears(), input.salaryExpectation());
         long id = db.insert("""
                 INSERT INTO candidates (name, specialization, experience_years, salary_expectation)
                 VALUES (?, ?, ?, ?)
-                """, text(input.name(), "name"), input.specialization().strip(),
+                """, text(input.name(), "name"), text(input.specialization(), "specialization"),
                 input.experienceYears(), input.salaryExpectation());
         return candidate(id);
     }
@@ -113,14 +114,14 @@ record Catalog(Jdbc db, Actor actor) {
     }
 
     static String text(String value, String field) {
-        if (value == null || value.isBlank()) {
+        String normalized = value == null ? "" : Text.stripEdges(value);
+        if (normalized.isEmpty()) {
             throw new ApiException(400, field + " is required");
         }
-        return value.strip();
+        return normalized;
     }
 
-    private static void validate(String specialization, int years, BigDecimal amount) {
-        text(specialization, "specialization");
+    private static void validate(int years, BigDecimal amount) {
         if (years < 0) {
             throw new ApiException(400, "Experience must be non-negative");
         }
