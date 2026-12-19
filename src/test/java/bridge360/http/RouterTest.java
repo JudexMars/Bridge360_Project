@@ -68,6 +68,7 @@ class RouterTest {
     @AfterEach
     void stop() {
         server.stop(0);
+        db.close();
     }
 
     @Test

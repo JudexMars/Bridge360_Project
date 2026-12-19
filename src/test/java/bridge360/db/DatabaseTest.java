@@ -1,6 +1,7 @@
 package bridge360.db;
 
 import bridge360.relocation.JdbcChecklist;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -15,6 +16,17 @@ class DatabaseTest {
     private final JdbcChecklist checklist = new JdbcChecklist();
     private Database db;
     private String url;
+
+    @AfterEach
+    void close() {
+        db.close();
+    }
+
+    private Database reopen() {
+        db.close();
+        db = new Database(url);
+        return db;
+    }
 
     @BeforeEach
     void prepare(@TempDir Path directory) throws SQLException {
@@ -52,7 +64,7 @@ class DatabaseTest {
             }
             return null;
         });
-        new Database(url).transaction(connection -> {
+        reopen().transaction(connection -> {
             assertEquals("1", scalar(connection, "SELECT COUNT(*) FROM candidates WHERE salary_expectation = 179999.99"));
             assertEquals("1", scalar(connection, "SELECT COUNT(*) FROM vacancies WHERE salary_budget_max = 200000"));
             try (var sql = connection.createStatement()) {
@@ -61,7 +73,7 @@ class DatabaseTest {
             }
             return null;
         });
-        new Database(url).transaction(connection -> {
+        reopen().transaction(connection -> {
             assertEquals("10.102", scalar(connection, "SELECT salary_expectation FROM candidates"));
             assertEquals("10.101", scalar(connection, "SELECT salary_budget_max FROM vacancies"));
             assertEquals("offer_confirmed", scalar(connection, "SELECT status FROM applications"));
@@ -82,7 +94,7 @@ class DatabaseTest {
             return checklist.completeItem(connection, 1, "виза");
         });
 
-        new Database(url).transaction(connection -> {
+        reopen().transaction(connection -> {
             assertEquals("2", scalar(connection, "SELECT COUNT(*) FROM companies"));
             assertEquals("Новое имя", scalar(connection, "SELECT name FROM companies WHERE id = 1"));
             assertEquals("offer_confirmed", scalar(connection, "SELECT status FROM applications"));

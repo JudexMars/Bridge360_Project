@@ -2,7 +2,6 @@ package bridge360;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.io.TempDir;
@@ -35,7 +34,7 @@ abstract class ApiTest {
 
     private final HttpClient client = HttpClient.newHttpClient();
     private final ObjectMapper json = new ObjectMapper();
-    private HttpServer server;
+    private Application.Running server;
     private URI base;
     @TempDir Path dir;
 
@@ -46,7 +45,7 @@ abstract class ApiTest {
     @BeforeEach
     void start() throws Exception {
         server = Application.start(0, jdbcUrl());
-        base = URI.create("http://127.0.0.1:" + server.getAddress().getPort());
+        base = URI.create("http://127.0.0.1:" + server.port());
     }
 
     @AfterEach

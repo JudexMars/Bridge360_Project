@@ -1,15 +1,21 @@
 package bridge360.db;
 
+import org.h2.jdbcx.JdbcConnectionPool;
+
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.SQLException;
 
-public final class Database {
-    private final String url;
+public final class Database implements AutoCloseable {
+    private final JdbcConnectionPool pool;
     private boolean initialized;
 
     public Database(String url) {
-        this.url = url;
+        pool = JdbcConnectionPool.create(url, "", "");
+    }
+
+    @Override
+    public void close() {
+        pool.dispose();
     }
 
     public boolean isReady() {
@@ -27,7 +33,7 @@ public final class Database {
     }
 
     public <T> T transaction(Work<T> work) throws SQLException {
-        try (Connection connection = DriverManager.getConnection(url)) {
+        try (Connection connection = pool.getConnection()) {
             initialize(connection);
             connection.setAutoCommit(false);
             try {

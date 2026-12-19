@@ -23,7 +23,12 @@ import static org.junit.jupiter.api.Assertions.*;
 class ConcurrencyTest {
     @Test
     void concurrentConfirmationsCommitExactlyOneEventAndOneChecklist(@TempDir Path dir) throws Exception {
-        var database = new Database("jdbc:h2:file:" + dir.resolve("race"));
+        try (var database = new Database("jdbc:h2:file:" + dir.resolve("race"))) {
+            confirmConcurrently(database);
+        }
+    }
+
+    private void confirmConcurrently(Database database) throws Exception {
         var checklist = new JdbcChecklist();
         var company = new Actor(COMPANY, 1L);
         var recruiter = new Actor(RECRUITER, null);
