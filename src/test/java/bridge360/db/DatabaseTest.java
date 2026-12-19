@@ -1,0 +1,119 @@
+package bridge360.db;
+
+import bridge360.relocation.JdbcChecklist;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.SQLException;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class DatabaseTest {
+    private final JdbcChecklist checklist = new JdbcChecklist();
+    private Database db;
+    private String url;
+
+    @BeforeEach
+    void prepare(@TempDir Path directory) throws SQLException {
+        url = "jdbc:h2:file:" + directory.resolve("bridge360");
+        db = new Database(url);
+        db.transaction(connection -> {
+            try (var sql = connection.createStatement()) {
+                sql.executeUpdate("""
+                        INSERT INTO vacancies (company_id, title, specialization, min_experience_years, salary_budget_max)
+                        VALUES (1, 'Developer', 'Java', 3, 200000)
+                        """);
+                sql.executeUpdate("""
+                        INSERT INTO candidates (name, specialization, experience_years, salary_expectation)
+                        VALUES ('Иван', 'Java', 4, 180000)
+                        """);
+                sql.executeUpdate("INSERT INTO applications (vacancy_id, candidate_id) VALUES (1, 1)");
+                sql.executeUpdate("UPDATE applications SET status = 'accepted' WHERE id = 1");
+                sql.executeUpdate("""
+                        INSERT INTO application_history (application_id, from_status, to_status, actor_role)
+                        VALUES (1, NULL, 'proposed', 'recruiter'), (1, 'proposed', 'accepted', 'company')
+                        """);
+            }
+            return null;
+        });
+    }
+
+    @Test
+    void restartKeepsRowsAndDoesNotOverwriteCompanies() throws SQLException {
+        db.transaction(connection -> {
+            try (var sql = connection.createStatement()) {
+                sql.executeUpdate("UPDATE companies SET name = 'Новое имя' WHERE id = 1");
+            }
+            confirmOffer(connection);
+            return checklist.completeItem(connection, 1, "виза");
+        });
+
+        new Database(url).transaction(connection -> {
+            assertEquals("2", scalar(connection, "SELECT COUNT(*) FROM companies"));
+            assertEquals("Новое имя", scalar(connection, "SELECT name FROM companies WHERE id = 1"));
+            assertEquals("offer_confirmed", scalar(connection, "SELECT status FROM applications"));
+            assertEquals("3", scalar(connection, "SELECT COUNT(changed_at) FROM application_history"));
+            assertEquals(1, checklist.getSummary(connection, 1).completed());
+            return null;
+        });
+    }
+
+    @Test
+    void sqlFailureRollsBackStatusHistoryAndAllFourItems() throws SQLException {
+        var failure = assertThrows(SQLException.class, () -> db.transaction(connection -> {
+            confirmOffer(connection);
+            checklist.createChecklist(connection, 1);
+            return null;
+        }));
+        assertEquals("23505", failure.getSQLState());
+        db.transaction(connection -> {
+            assertEquals("accepted", scalar(connection, "SELECT status FROM applications"));
+            assertEquals("2", scalar(connection, "SELECT COUNT(*) FROM application_history"));
+            assertTrue(checklist.findItems(connection, 1).isEmpty());
+            return null;
+        });
+    }
+
+    @Test
+    void schemaRejectsDuplicatePairUnknownCompanyAndInvalidFields() {
+        assertRejected("23505", "INSERT INTO applications (vacancy_id, candidate_id) VALUES (1, 1)");
+        assertRejected("23506", "UPDATE vacancies SET company_id = 99");
+        assertRejected("23513", "UPDATE vacancies SET salary_budget_max = 0");
+        assertRejected("23513", "UPDATE candidates SET experience_years = -1");
+        assertRejected("23513", "UPDATE applications SET status = 'closed'");
+        assertRejected("23513", """
+                INSERT INTO application_history (application_id, from_status, to_status, actor_role, reason)
+                VALUES (1, 'proposed', 'rejected', 'company', '  ')
+                """);
+    }
+
+    private void confirmOffer(Connection connection) throws SQLException {
+        try (var sql = connection.createStatement()) {
+            sql.executeUpdate("UPDATE applications SET status = 'offer_confirmed' WHERE id = 1");
+            sql.executeUpdate("""
+                    INSERT INTO application_history (application_id, from_status, to_status, actor_role)
+                    VALUES (1, 'accepted', 'offer_confirmed', 'company')
+                    """);
+        }
+        checklist.createChecklist(connection, 1);
+    }
+
+    private void assertRejected(String state, String query) {
+        var error = assertThrows(SQLException.class, () -> db.transaction(connection -> {
+            try (var sql = connection.createStatement()) {
+                return sql.executeUpdate(query);
+            }
+        }));
+        assertEquals(state, error.getSQLState());
+    }
+
+    private String scalar(Connection connection, String query) throws SQLException {
+        try (var sql = connection.createStatement(); var rows = sql.executeQuery(query)) {
+            assertTrue(rows.next());
+            return rows.getString(1);
+        }
+    }
+}
