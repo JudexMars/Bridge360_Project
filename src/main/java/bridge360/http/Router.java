@@ -50,9 +50,12 @@ public final class Router implements HttpHandler {
             } catch (ApiException e) {
                 response = error(e.status(), e.getMessage());
             } catch (SQLException e) {
-                LOG.log(System.Logger.Level.ERROR, "SQL failure, SQLState={0}", e.getSQLState());
-                response = "23505".equals(e.getSQLState())
-                        ? error(409, "Record already exists") : error(500, "Database operation failed");
+                if ("23505".equals(e.getSQLState())) {
+                    response = error(409, "Record already exists");
+                } else {
+                    LOG.log(System.Logger.Level.ERROR, "SQL failure, SQLState={0}", e.getSQLState());
+                    response = error(500, "Database operation failed");
+                }
             } catch (RuntimeException e) {
                 LOG.log(System.Logger.Level.ERROR, "Request failed", e);
                 response = error(500, "Internal server error");

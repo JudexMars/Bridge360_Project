@@ -33,6 +33,7 @@ final class Applications {
 
     record Proposal(long candidateId) {}
     record Rejection(String reason) {}
+    record ChecklistItem(long applicationId, String itemName, boolean completed) {}
     record Completion(String itemName) {}
     record Application(long applicationId, long vacancyId, long candidateId, String status) {}
     record Offer(long applicationId, String status, Catalog.Candidate candidate) {}
@@ -112,16 +113,16 @@ final class Applications {
                 row.getString("actor_role"), row.getString("reason")), id);
     }
 
-    List<JdbcChecklist.Item> items(long id) throws SQLException {
+    List<ChecklistItem> items(long id) throws SQLException {
         actor.requireRole(RECRUITER);
         var items = checklist.findItems(db.connection(), id);
         if (items.isEmpty()) {
             throw new ApiException(404, "Checklist not found");
         }
-        return items;
+        return items.stream().map(item -> new ChecklistItem(id, item.name(), item.completed())).toList();
     }
 
-    List<JdbcChecklist.Item> complete(long id, String name) throws SQLException {
+    List<ChecklistItem> complete(long id, String name) throws SQLException {
         actor.requireRole(RECRUITER);
         if (!checklist.completeItem(db.connection(), id, Catalog.text(name, "item_name"))) {
             throw new ApiException(404, "Checklist item not found");

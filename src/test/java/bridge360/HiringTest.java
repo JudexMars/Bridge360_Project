@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.sql.DriverManager;
 import java.time.OffsetDateTime;
 import java.util.List;
 
@@ -123,6 +124,28 @@ class HiringTest extends ApiTest {
         assertEquals(List.of("recruiter", "company", "company", "recruiter"), log.findValuesAsText("actor_role"));
         assertTrue(log.get(0).get("from_status").isNull());
         log.forEach(event -> OffsetDateTime.parse(event.get("changed_at").asText()));
+    }
+
+    @Test
+    void failureDuringChecklistInsertLeavesTheOfferAcceptedAndRetryable() throws Exception {
+        propose(1, 201);
+        post(C1, FIRST + "/accept", "", 200);
+        var before = get(C1, HISTORY, 200);
+        try (var db = DriverManager.getConnection(jdbcUrl()); var sql = db.createStatement()) {
+            sql.execute("ALTER TABLE relocation_items ADD CONSTRAINT fail_visa CHECK (item_name <> 'виза')");
+            post(C1, FIRST + "/confirm-offer", "", 500);
+            assertEquals(before, get(C1, HISTORY, 200));
+            assertEquals("accepted", get(C1, OFFERS, 200).get(0).get("status").asText());
+            get(RECRUITER, CHECKLIST, 404);
+            sql.execute("ALTER TABLE relocation_items DROP CONSTRAINT fail_visa");
+        }
+        post(C1, FIRST + "/confirm-offer", "", 200);
+        var items = get(RECRUITER, CHECKLIST, 200);
+        assertEquals(4, items.size());
+        for (var item : items) {
+            assertEquals(1, item.path("application_id").asLong());
+            assertFalse(item.path("item_name").asText().isBlank());
+        }
     }
 
     @Test
