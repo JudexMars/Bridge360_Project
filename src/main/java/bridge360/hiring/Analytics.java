@@ -1,5 +1,7 @@
 package bridge360.hiring;
 
+import bridge360.Actor;
+
 import java.sql.SQLException;
 import java.util.List;
 
@@ -11,11 +13,11 @@ record Analytics(Catalog catalog) {
 
     private static final String VISIBLE = """
             FROM vacancies v LEFT JOIN applications a ON a.vacancy_id = v.id
-            WHERE (? IS NULL OR v.company_id = ?)
+            WHERE (? OR v.company_id = ?)
             """;
 
     Summary summary() throws SQLException {
-        Long owner = catalog.actor().companyId();
+        Actor actor = catalog.actor();
         return catalog.db().first("""
                 SELECT COUNT(DISTINCT CASE WHEN v.status = 'open' THEN v.id END) AS open_count,
                        COUNT(DISTINCT CASE WHEN v.status = 'closed' THEN v.id END) AS closed_count,
@@ -27,13 +29,13 @@ record Analytics(Catalog catalog) {
                 """ + VISIBLE, row -> new Summary(
                 new Vacancies(row.getLong("open_count"), row.getLong("closed_count")),
                 new Counts(row.getLong("proposed"), row.getLong("accepted"), row.getLong("rejected"),
-                        row.getLong("offer_confirmed"), row.getLong("started"))), owner, owner).orElseThrow();
+                        row.getLong("offer_confirmed"), row.getLong("started"))), actor.role() == Actor.Role.RECRUITER, actor.companyId()).orElseThrow();
     }
 
     List<Breakdown> byVacancy() throws SQLException {
-        Long owner = catalog.actor().companyId();
+        Actor actor = catalog.actor();
         return catalog.db().list("SELECT v.id, COUNT(a.id) AS total " + VISIBLE + " GROUP BY v.id ORDER BY v.id",
-                row -> new Breakdown(row.getLong("id"), row.getLong("total")), owner, owner);
+                row -> new Breakdown(row.getLong("id"), row.getLong("total")), actor.role() == Actor.Role.RECRUITER, actor.companyId());
     }
 
     String csv(long vacancyId) throws SQLException {

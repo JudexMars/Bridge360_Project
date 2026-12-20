@@ -30,6 +30,8 @@ class AnalyticsTest extends ApiTest {
         assertEquals(1, all.at("/applications/rejected").asInt());
         assertEquals(0, all.at("/applications/accepted").asInt());
         assertEquals(0, all.at("/applications/offer_confirmed").asInt());
+        assertEquals(1, count(C1, "started"));
+        assertEquals(1, count(C2, "rejected"));
         assertEquals(0, count(C1, "rejected"));
         assertEquals(0, count(C2, "started"));
         assertEquals(0, get(C2, "/analytics", 200).at("/vacancies/closed").asInt());
