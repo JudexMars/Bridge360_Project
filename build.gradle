@@ -26,3 +26,14 @@ tasks.withType(JavaCompile).configureEach {
 test {
     useJUnitPlatform()
 }
+
+// Compile the core without HTTP, JDBC, Jackson, H2 or any adapter on the classpath.
+def checkCore = tasks.register('checkCore', JavaCompile) {
+    source = fileTree('src/main/java') {
+        include 'bridge360/domain/**', 'bridge360/application/**'
+    }
+    classpath = files()
+    destinationDirectory = layout.buildDirectory.dir('core-check')
+    options.compilerArgs.addAll(['--limit-modules', 'java.base'])
+}
+check.dependsOn(checkCore)
