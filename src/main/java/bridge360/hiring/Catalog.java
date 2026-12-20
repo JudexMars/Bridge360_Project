@@ -1,19 +1,19 @@
 package bridge360.hiring;
 
-import bridge360.Actor;
-import bridge360.BusinessException;
-import bridge360.Text;
+import bridge360.domain.Actor;
+import bridge360.domain.BusinessException;
+import static bridge360.domain.Validation.*;
 import bridge360.db.Jdbc;
-import bridge360.matching.CandidateMatcher;
+import bridge360.domain.matching.CandidateMatcher;
 
 import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
 
-import static bridge360.Actor.Role.COMPANY;
-import static bridge360.Actor.Role.RECRUITER;
-import static bridge360.BusinessException.Kind.*;
+import static bridge360.domain.Actor.Role.COMPANY;
+import static bridge360.domain.Actor.Role.RECRUITER;
+import static bridge360.domain.BusinessException.Kind.*;
 
 record Catalog(Jdbc db, Actor actor) {
     record NewVacancy(String title, String specialization, Integer minExperienceYears, BigDecimal salaryBudgetMax) {}
@@ -38,7 +38,7 @@ record Catalog(Jdbc db, Actor actor) {
         long id = db.insert("""
                 INSERT INTO vacancies (company_id, title, specialization, min_experience_years, salary_budget_max)
                 VALUES (?, ?, ?, ?, ?)
-                """, actor.companyId(), text(input.title(), "title"), text(input.specialization(), "specialization"),
+                """, actor.companyId(), requireText(input.title(), "title"), requireText(input.specialization(), "specialization"),
                 input.minExperienceYears(), input.salaryBudgetMax());
         return vacancy(id);
     }
@@ -50,7 +50,7 @@ record Catalog(Jdbc db, Actor actor) {
         long id = db.insert("""
                 INSERT INTO candidates (name, specialization, experience_years, salary_expectation)
                 VALUES (?, ?, ?, ?)
-                """, text(input.name(), "name"), text(input.specialization(), "specialization"),
+                """, requireText(input.name(), "name"), requireText(input.specialization(), "specialization"),
                 input.experienceYears(), input.salaryExpectation());
         return candidate(id);
     }
@@ -68,10 +68,9 @@ record Catalog(Jdbc db, Actor actor) {
     }
 
     // All hiring mutations serialize on the same vacancy, including its manual closure.
-    Vacancy lockOpenVacancy(long id) throws SQLException {
+    void lockOpenVacancy(long id) throws SQLException {
         Vacancy vacancy = loadVacancy(id, true);
         vacancy.requireOpen();
-        return vacancy;
     }
 
     private Vacancy loadVacancy(long id, boolean lock) throws SQLException {
@@ -116,33 +115,4 @@ record Catalog(Jdbc db, Actor actor) {
                 row.getInt("experience_years"), row.getBigDecimal("salary_expectation"));
     }
 
-    static String text(String value, String field) {
-        String normalized = value == null ? "" : Text.stripEdges(value);
-        if (normalized.isEmpty()) {
-            throw new BusinessException(INVALID, field + " is required");
-        }
-        return normalized;
-    }
-
-    private static void validateYears(Integer years, String field) {
-        if (years == null) {
-            throw new BusinessException(INVALID, field + " is required");
-        }
-        if (years < 0) {
-            throw new BusinessException(INVALID, field + " must be non-negative");
-        }
-    }
-
-    private static void validateSalary(BigDecimal amount, String field) {
-        if (amount == null) {
-            throw new BusinessException(INVALID, field + " is required");
-        }
-        if (amount.signum() <= 0) {
-            throw new BusinessException(INVALID, field + " must be positive");
-        }
-        // Keep plain decimal explanations bounded even for exponential JSON input.
-        if (amount.precision() > 1000 || Math.abs((long) amount.scale()) > 1000) {
-            throw new BusinessException(INVALID, field + " exceeds the supported decimal range");
-        }
-    }
 }

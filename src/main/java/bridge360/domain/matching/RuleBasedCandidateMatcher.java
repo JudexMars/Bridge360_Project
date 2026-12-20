@@ -1,6 +1,6 @@
-package bridge360.matching;
+package bridge360.domain.matching;
 
-import bridge360.Text;
+import bridge360.domain.Text;
 
 import java.util.Comparator;
 import java.util.List;

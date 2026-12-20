@@ -1,7 +1,7 @@
 package bridge360.hiring;
 
-import bridge360.Actor;
-import bridge360.BusinessException;
+import bridge360.domain.Actor;
+import bridge360.domain.BusinessException;
 import bridge360.db.Database;
 import bridge360.db.Jdbc;
 import bridge360.relocation.JdbcChecklist;
@@ -18,8 +18,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
-import static bridge360.Actor.Role.*;
-import static bridge360.hiring.Applications.Action.*;
+import static bridge360.domain.Actor.Role.*;
+import static bridge360.domain.HiringAction.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ConcurrencyTest {
@@ -57,7 +57,7 @@ class ConcurrencyTest {
                         throw new SQLException(e);
                     }
                     return new Applications(new Catalog(new Jdbc(c), company), checklist)
-                            .transition(id, CONFIRM, null);
+                            .transition(id, CONFIRM_OFFER, null);
                 });
                 return true;
             } catch (BusinessException e) {

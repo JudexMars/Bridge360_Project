@@ -1,6 +1,6 @@
 package bridge360.hiring;
 
-import bridge360.Actor;
+import bridge360.domain.Actor;
 
 import java.sql.SQLException;
 import java.util.List;

@@ -1,9 +1,9 @@
-package bridge360;
+package bridge360.domain;
 
 import org.junit.jupiter.api.Test;
 
-import static bridge360.Actor.Role.COMPANY;
-import static bridge360.Actor.Role.RECRUITER;
+import static bridge360.domain.Actor.Role.COMPANY;
+import static bridge360.domain.Actor.Role.RECRUITER;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ActorTest {

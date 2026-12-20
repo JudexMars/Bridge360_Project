@@ -1,7 +1,7 @@
 package bridge360.http;
 
-import bridge360.Actor;
-import bridge360.BusinessException;
+import bridge360.domain.Actor;
+import bridge360.domain.BusinessException;
 import bridge360.db.Database;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.sun.net.httpserver.HttpExchange;

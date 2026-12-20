@@ -1,7 +1,10 @@
 package bridge360.hiring;
 
-import bridge360.Actor;
-import bridge360.BusinessException;
+import bridge360.domain.Actor;
+import bridge360.domain.ApplicationStatus;
+import bridge360.domain.HiringAction;
+import bridge360.domain.Validation;
+import bridge360.domain.BusinessException;
 import bridge360.db.Jdbc;
 import bridge360.relocation.JdbcChecklist;
 
@@ -10,33 +13,15 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Locale;
 
-import static bridge360.Actor.Role.COMPANY;
-import static bridge360.Actor.Role.RECRUITER;
-import static bridge360.BusinessException.Kind.*;
+import static bridge360.domain.Actor.Role.RECRUITER;
+import static bridge360.domain.BusinessException.Kind.*;
 
 final class Applications {
-    enum Action {
-        ACCEPT(COMPANY, "proposed", "accepted"),
-        REJECT(COMPANY, "proposed", "rejected"),
-        CONFIRM(COMPANY, "accepted", "offer_confirmed"),
-        START(RECRUITER, "offer_confirmed", "started");
-
-        final Actor.Role role;
-        final String from;
-        final String to;
-
-        Action(Actor.Role role, String from, String to) {
-            this.role = role;
-            this.from = from;
-            this.to = to;
-        }
-    }
-
     record Proposal(Long candidateId) {}
     record Rejection(String reason) {}
     record ChecklistItem(long applicationId, String itemName, boolean completed) {}
     record Completion(String itemName) {}
-    record Application(long applicationId, long vacancyId, long candidateId, String status) {}
+    record Application(long applicationId, long vacancyId, long candidateId, ApplicationStatus status) {}
     record Offer(long applicationId, String status, Catalog.Candidate candidate) {}
     record Event(String changedAt, String fromStatus, String toStatus, String actorRole, String reason) {}
 
@@ -65,7 +50,7 @@ final class Applications {
         long id = db.insert("INSERT INTO applications (vacancy_id, candidate_id) VALUES (?, ?)",
                 vacancyId, candidateId);
         recordEvent(id, null, "proposed", null);
-        return new Application(id, vacancyId, candidateId, "proposed");
+        return new Application(id, vacancyId, candidateId, ApplicationStatus.PROPOSED);
     }
 
     List<Offer> offers(long vacancyId) throws SQLException {
@@ -78,22 +63,20 @@ final class Applications {
                 Catalog.readCandidate(row)), vacancyId);
     }
 
-    Application transition(long id, Action action, String reason) throws SQLException {
-        actor.requireRole(action.role);
+    Application transition(long id, HiringAction action, String reason) throws SQLException {
+        action.checkRole(actor);
         // The parent ID is immutable. Read the current status only after locking the vacancy.
         long vacancyId = vacancyId(id);
         catalog.lockOpenVacancy(vacancyId);
         Application current = application(id);
-        if (!action.from.equals(current.status())) {
-            throw new BusinessException(CONFLICT, "Cannot change status from " + current.status() + " to " + action.to);
-        }
-        String rejection = action == Action.REJECT ? Catalog.text(reason, "reason") : null;
-        db.update("UPDATE applications SET status = ? WHERE id = ?", action.to, id);
-        recordEvent(id, current.status(), action.to, rejection);
-        if (action == Action.CONFIRM) {
+        var change = action.apply(current.status(), reason);
+        String next = change.status().name().toLowerCase(Locale.ROOT);
+        db.update("UPDATE applications SET status = ? WHERE id = ?", next, id);
+        recordEvent(id, current.status().name().toLowerCase(Locale.ROOT), next, change.reason());
+        if (action == HiringAction.CONFIRM_OFFER) {
             checklist.createChecklist(db.connection(), id);
         }
-        return new Application(id, vacancyId, current.candidateId(), action.to);
+        return new Application(id, vacancyId, current.candidateId(), change.status());
     }
 
     Catalog.Vacancy close(long id) throws SQLException {
@@ -128,7 +111,7 @@ final class Applications {
 
     List<ChecklistItem> complete(long id, String name) throws SQLException {
         actor.requireRole(RECRUITER);
-        if (!checklist.completeItem(db.connection(), id, Catalog.text(name, "item_name"))) {
+        if (!checklist.completeItem(db.connection(), id, Validation.requireText(name, "item_name"))) {
             throw new BusinessException(NOT_FOUND, "Checklist item not found");
         }
         return items(id);
@@ -141,7 +124,7 @@ final class Applications {
 
     private Application application(long id) throws SQLException {
         return db.first("SELECT * FROM applications WHERE id = ?", row -> new Application(id,
-                row.getLong("vacancy_id"), row.getLong("candidate_id"), row.getString("status")), id)
+                row.getLong("vacancy_id"), row.getLong("candidate_id"), ApplicationStatus.valueOf(row.getString("status").toUpperCase(Locale.ROOT))), id)
                 .orElseThrow(() -> new BusinessException(NOT_FOUND, "Application not found"));
     }
 

@@ -1,4 +1,4 @@
-package bridge360.matching;
+package bridge360.domain.matching;
 
 import java.math.BigDecimal;
 import java.util.List;

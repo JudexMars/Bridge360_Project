@@ -40,7 +40,7 @@ public final class Application {
             // If H2 is temporarily unavailable, /health will retry.
             database.isReady();
             var router = new Router(database);
-            router.add("GET", "/me", (connection, request) -> Response.ok(request.actor()));
+            router.add("GET", "/me", (connection, request) -> Response.ok(request.currentUser()));
             HiringApi.register(router);
             server.createContext("/", router);
             server.setExecutor(workers);

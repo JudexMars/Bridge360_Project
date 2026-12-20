@@ -4,12 +4,12 @@ import bridge360.db.Jdbc;
 import bridge360.http.Request;
 import bridge360.http.Response;
 import bridge360.http.Router;
-import bridge360.matching.RuleBasedCandidateMatcher;
+import bridge360.domain.matching.RuleBasedCandidateMatcher;
 import bridge360.relocation.JdbcChecklist;
 
 import java.sql.Connection;
 
-import static bridge360.hiring.Applications.Action.*;
+import static bridge360.domain.HiringAction.*;
 
 public final class HiringApi {
     private static final JdbcChecklist CHECKLIST = new JdbcChecklist();
@@ -39,8 +39,8 @@ public final class HiringApi {
         router.add("POST", "/applications/{id}/accept", transition(ACCEPT));
         router.add("POST", "/applications/{id}/reject", (c, r) ->
                 Response.ok(applications(c, r).transition(r.id(), REJECT, r.body(Applications.Rejection.class).reason())));
-        router.add("POST", "/applications/{id}/confirm-offer", transition(CONFIRM));
-        router.add("POST", "/applications/{id}/start", transition(START));
+        router.add("POST", "/applications/{id}/confirm-offer", transition(CONFIRM_OFFER));
+        router.add("POST", "/applications/{id}/start", transition(START_WORK));
         router.add("GET", "/applications/{id}/history", (c, r) ->
                 Response.ok(applications(c, r).history(r.id())));
         router.add("GET", "/applications/{id}/checklist", (c, r) ->
@@ -54,7 +54,7 @@ public final class HiringApi {
                 Response.csv(new Analytics(catalog(c, r)).csv(r.id())));
     }
 
-    private static Router.Handler transition(Applications.Action action) {
+    private static Router.Handler transition(bridge360.domain.HiringAction action) {
         return (connection, request) -> {
             request.requireNoFields();
             return Response.ok(applications(connection, request).transition(request.id(), action, null));

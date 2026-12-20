@@ -1,8 +1,8 @@
-package bridge360.matching;
+package bridge360.domain.matching;
 
-import bridge360.matching.CandidateMatcher.Candidate;
-import bridge360.matching.CandidateMatcher.Match;
-import bridge360.matching.CandidateMatcher.Requirements;
+import bridge360.domain.matching.CandidateMatcher.Candidate;
+import bridge360.domain.matching.CandidateMatcher.Match;
+import bridge360.domain.matching.CandidateMatcher.Requirements;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;

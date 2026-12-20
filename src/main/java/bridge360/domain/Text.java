@@ -1,4 +1,4 @@
-package bridge360;
+package bridge360.domain;
 
 public final class Text {
     private Text() {}

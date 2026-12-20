@@ -1,9 +1,5 @@
-package bridge360;
+package bridge360.domain;
 
-import com.fasterxml.jackson.annotation.JsonInclude;
-import com.fasterxml.jackson.annotation.JsonProperty;
-
-@JsonInclude(JsonInclude.Include.NON_NULL)
 public record Actor(Role role, Long companyId) {
     public Actor {
         if (role == null) {
@@ -18,8 +14,8 @@ public record Actor(Role role, Long companyId) {
     }
 
     public enum Role {
-        @JsonProperty("recruiter") RECRUITER,
-        @JsonProperty("company") COMPANY
+        RECRUITER,
+        COMPANY
     }
 
     public void requireRole(Role expected) {

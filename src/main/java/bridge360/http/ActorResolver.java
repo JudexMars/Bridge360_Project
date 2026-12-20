@@ -1,7 +1,7 @@
 package bridge360.http;
 
-import bridge360.Actor;
-import bridge360.Actor.Role;
+import bridge360.domain.Actor;
+import bridge360.domain.Actor.Role;
 import com.sun.net.httpserver.Headers;
 
 import java.sql.Connection;
