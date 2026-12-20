@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Реестр найма · Bridge360</title>
+  <link rel="stylesheet" href="workspace.css">
+  <script type="module" src="workspace.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <a class="brand" href="./">Bridge<span>360</span></a>
+    <label class="role">
+      <span>Рабочая роль</span>
+      <select id="role" aria-label="Рабочая роль">
+        <option value="recruiter">Рекрутер</option>
+        <option value="1">Компания «Альфа»</option>
+        <option value="2">Компания «Бета»</option>
+      </select>
+    </label>
+  </header>
+  <main>
+    <div class="page-heading">
+      <h1>Реестр найма</h1>
+      <button id="create" class="primary" type="button" disabled>Добавить кандидата</button>
+    </div>
+    <dl id="summary" class="summary" aria-label="Сводка по найму"></dl>
+    <div id="notice" role="status" aria-live="polite"></div>
+    <div class="workspace">
+      <section class="vacancies" aria-labelledby="vacancies-title">
+        <div class="section-heading">
+          <h2 id="vacancies-title">Вакансии</h2>
+          <span id="vacancy-count" class="muted"></span>
+        </div>
+        <label class="search">
+          <span class="sr-only">Поиск вакансий</span>
+          <input id="search" type="search" placeholder="Название или специализация">
+        </label>
+        <div id="vacancies"></div>
+      </section>
+      <section id="detail" class="detail" aria-label="Работа с вакансией" aria-busy="true">
+        <p class="empty">Загрузка реестра…</p>
+      </section>
+    </div>
+  </main>
+  <dialog id="form-dialog" aria-labelledby="form-title">
+    <form id="editor">
+      <div class="section-heading">
+        <h2 id="form-title"></h2>
+        <button id="cancel" type="button">Отмена</button>
+      </div>
+      <div id="fields"></div>
+      <p id="form-error" role="alert" hidden></p>
+      <button id="save" class="primary" type="submit"></button>
+    </form>
+  </dialog>
+</body>
+</html>
