@@ -10,7 +10,8 @@ import static org.junit.jupiter.api.Assertions.*;
 class CardsTest extends ApiTest {
     @Test
     void missingNumbersIdentifyTheRequiredField() throws Exception {
-        for (String field : List.of("min_experience_years", "salary_budget_max", "experience_years", "salary_expectation")) {
+        for (String field : List.of("min_experience_years", "salary_budget_max",
+                "experience_years", "salary_expectation")) {
             boolean vacancy = V1.contains("\"" + field + "\"");
             String json = (vacancy ? V1 : K1).replaceFirst(",\"" + field + "\":[0-9]+", "");
             var result = post(vacancy ? C1 : RECRUITER, vacancy ? "/vacancies" : "/candidates", json, 400);

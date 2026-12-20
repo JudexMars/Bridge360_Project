@@ -1,8 +1,5 @@
 package bridge360.domain.matching;
 
-import bridge360.domain.matching.CandidateMatcher.Candidate;
-import bridge360.domain.matching.CandidateMatcher.Match;
-import bridge360.domain.matching.CandidateMatcher.Requirements;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -14,8 +11,8 @@ class RuleBasedCandidateMatcherTest {
     @Test
     void unicodeEdgesInExistingRecordsDoNotChangeScoreOrExplanation() {
         var match = new RuleBasedCandidateMatcher().match(
-                new Requirements("\u00a0Java ", 0, BigDecimal.TEN),
-                List.of(new Candidate(1, "JAVA\u202f", 0, BigDecimal.TEN))).get(0);
+                new VacancyRequirements("\u00a0Java ", 0, BigDecimal.TEN),
+                List.of(new CandidateProfile(1, "JAVA\u202f", 0, BigDecimal.TEN))).get(0);
         assertEquals(3, match.score());
         assertTrue(match.specialization().explanation().contains("JAVA, требуется Java."));
     }
@@ -23,11 +20,11 @@ class RuleBasedCandidateMatcherTest {
     @Test
     void scoresAllCriteriaAndOrdersTiesById() {
         var matches = new RuleBasedCandidateMatcher().match(
-                new Requirements(" Java ", 3, new BigDecimal("200000")),
-                List.of(new Candidate(3, "QA", 1, new BigDecimal("230000")),
-                        new Candidate(4, "java", 1, new BigDecimal("230000")),
-                        new Candidate(2, "QA", 3, new BigDecimal("230000")),
-                        new Candidate(1, "jAvA", 3, new BigDecimal("200000.00"))));
+                new VacancyRequirements(" Java ", 3, new BigDecimal("200000")),
+                List.of(new CandidateProfile(3, "QA", 1, new BigDecimal("230000")),
+                        new CandidateProfile(4, "java", 1, new BigDecimal("230000")),
+                        new CandidateProfile(2, "QA", 3, new BigDecimal("230000")),
+                        new CandidateProfile(1, "jAvA", 3, new BigDecimal("200000.00"))));
 
         assertEquals(List.of(1L, 2L, 4L, 3L), matches.stream().map(Match::candidateId).toList());
         assertEquals(List.of(3, 1, 1, 0), matches.stream().map(Match::score).toList());

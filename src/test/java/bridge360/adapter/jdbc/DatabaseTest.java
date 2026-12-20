@@ -15,7 +15,8 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 class DatabaseTest {
-    private static final List<String> ITEMS = List.of("виза", "жильё", "первичное обустройство", "разрешение на работу");
+    private static final List<String> ITEMS =
+            List.of("виза", "жильё", "первичное обустройство", "разрешение на работу");
 
     private static JdbcRelocationRepository relocation(Connection connection) {
         return new JdbcRelocationRepository(new Jdbc(connection));
@@ -42,7 +43,8 @@ class DatabaseTest {
         db.transaction(connection -> {
             try (var sql = connection.createStatement()) {
                 sql.executeUpdate("""
-                        INSERT INTO vacancies (company_id, title, specialization, min_experience_years, salary_budget_max)
+                        INSERT INTO vacancies (company_id, title, specialization, min_experience_years,
+                                               salary_budget_max)
                         VALUES (1, 'Developer', 'Java', 3, 200000)
                         """);
                 sql.executeUpdate("""
@@ -72,7 +74,8 @@ class DatabaseTest {
             return null;
         });
         reopen().transaction(connection -> {
-            assertEquals("1", scalar(connection, "SELECT COUNT(*) FROM candidates WHERE salary_expectation = 179999.99"));
+            assertEquals("1", scalar(connection,
+                    "SELECT COUNT(*) FROM candidates WHERE salary_expectation = 179999.99"));
             assertEquals("1", scalar(connection, "SELECT COUNT(*) FROM vacancies WHERE salary_budget_max = 200000"));
             try (var sql = connection.createStatement()) {
                 sql.executeUpdate("UPDATE candidates SET salary_expectation = 10.102");

@@ -1,9 +1,9 @@
 package bridge360.application;
 
 import bridge360.application.port.AnalyticsRepository;
-import bridge360.application.port.AnalyticsRepository.ApplicationRow;
-import bridge360.application.port.AnalyticsRepository.Summary;
-import bridge360.application.port.AnalyticsRepository.VacancyApplicationCount;
+import bridge360.application.view.ApplicationRow;
+import bridge360.application.view.HiringSummary;
+import bridge360.application.view.VacancyApplicationCount;
 import bridge360.domain.Actor;
 
 import java.util.List;
@@ -19,7 +19,7 @@ public final class AnalyticsService {
         this.analytics = analytics;
     }
 
-    public Summary summary() {
+    public HiringSummary summary() {
         return analytics.summary(actor);
     }
 

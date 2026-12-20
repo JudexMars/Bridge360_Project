@@ -1,7 +1,9 @@
 package bridge360.adapter.http;
 
 import bridge360.application.HiringApplication;
+import bridge360.application.port.StorageException;
 import bridge360.domain.Actor;
+import bridge360.domain.BusinessException;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
 
@@ -9,6 +11,7 @@ import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import static bridge360.adapter.http.HttpResponseWriter.*;
@@ -17,7 +20,7 @@ public final class Router implements HttpHandler {
     private static final int MAX_BODY_BYTES = 1024 * 1024;
 
     @FunctionalInterface
-    public interface Handler {
+    interface Handler {
         Response handle(HiringApplication.Services services, Request request);
     }
 
@@ -29,7 +32,7 @@ public final class Router implements HttpHandler {
     }
 
     /** Register before starting the server. Templates support one numeric {id} segment. */
-    public void add(String method, String path, Handler handler) {
+    void add(String method, String path, Handler handler) {
         if ("/health".equals(path)) {
             throw new IllegalArgumentException("Reserved route: /health");
         }
@@ -49,8 +52,14 @@ public final class Router implements HttpHandler {
     private Encoded prepareResponse(HttpExchange exchange) throws IOException {
         try {
             return dispatch(exchange);
+        } catch (ApiException failure) {
+            return error(failure.status(), failure.getMessage());
+        } catch (BusinessException failure) {
+            return HttpErrorHandler.businessError(failure);
+        } catch (StorageException failure) {
+            return HttpErrorHandler.storageError(failure);
         } catch (RuntimeException failure) {
-            return HttpErrorHandler.handle(failure);
+            return HttpErrorHandler.internalError(failure);
         }
     }
 
@@ -69,24 +78,27 @@ public final class Router implements HttpHandler {
         Route exact = routes.get(path);
         for (var route : exact == null ? routes.values() : List.of(exact)) {
             var match = route.pattern.matcher(path);
-            if (!match.matches()) {
-                continue;
+            if (match.matches()) {
+                return handleRoute(exchange, route, match);
             }
-            Handler handler = route.methods.get(method);
-            if (handler == null) {
-                return methodNotAllowed(exchange, String.join(", ", route.methods.keySet()));
-            }
-
-            Long id = match.groupCount() == 0 ? null : Request.positiveId(match.group(1), "id");
-            byte[] body = readBody(exchange);
-            Actor actor = ActorResolver.resolve(exchange.getRequestHeaders());
-            return application.execute(actor, services -> {
-                Response response = handler.handle(services, new Request(actor, id, body));
-                // A serialization failure must roll back the mutation too.
-                return encode(response.status(), response.body());
-            });
         }
         return error(404, "Route not found");
+    }
+
+    private Encoded handleRoute(HttpExchange exchange, Route route, Matcher match) throws IOException {
+        Handler handler = route.methods.get(exchange.getRequestMethod());
+        if (handler == null) {
+            return methodNotAllowed(exchange, String.join(", ", route.methods.keySet()));
+        }
+
+        Long id = match.groupCount() == 0 ? null : Request.positiveId(match.group(1), "id");
+        byte[] body = readBody(exchange);
+        Actor actor = ActorResolver.resolve(exchange.getRequestHeaders());
+        return application.execute(actor, services -> {
+            Response response = handler.handle(services, new Request(actor, id, body));
+            // A serialization failure must roll back the mutation too.
+            return encode(response.status(), response.body());
+        });
     }
 
     private static byte[] readBody(HttpExchange exchange) throws IOException {

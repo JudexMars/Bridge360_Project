@@ -4,8 +4,17 @@ import bridge360.application.port.ApplicationRepository;
 import bridge360.application.port.CandidateRepository;
 import bridge360.application.port.RelocationRepository;
 import bridge360.application.port.VacancyRepository;
-import bridge360.domain.*;
-import bridge360.domain.matching.CandidateMatcher;
+import bridge360.application.view.ApplicationDetails;
+import bridge360.domain.Actor;
+import bridge360.domain.ApplicationStatus;
+import bridge360.domain.BusinessException;
+import bridge360.domain.Candidate;
+import bridge360.domain.ChecklistItem;
+import bridge360.domain.HiringAction;
+import bridge360.domain.JobApplication;
+import bridge360.domain.StatusChange;
+import bridge360.domain.Vacancy;
+import bridge360.domain.matching.CandidateProfile;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -46,66 +55,126 @@ class HiringServiceTest {
     private record Event(long id, ApplicationStatus from, ApplicationStatus to, Actor.Role role, String reason) {}
 
     private static final class UnusedCandidates implements CandidateRepository {
-        public Candidate create(String name, String spec, int years, BigDecimal salary) {
-            throw new UnsupportedOperationException();
+        @Override
+        public Candidate create(String name, String specialization, int experienceYears, BigDecimal salaryExpectation) {
+            throw new AssertionError("Unexpected call to create during confirmation");
         }
-        public Candidate find(long id) { throw new UnsupportedOperationException(); }
-        public boolean wasProposedTo(long id, long companyId) { throw new UnsupportedOperationException(); }
-        public List<CandidateMatcher.Candidate> listForMatching() { throw new UnsupportedOperationException(); }
+
+        @Override
+        public Candidate find(long candidateId) {
+            throw new AssertionError("Unexpected call to find during confirmation");
+        }
+
+        @Override
+        public boolean wasProposedTo(long candidateId, long companyId) {
+            throw new AssertionError("Unexpected call to wasProposedTo during confirmation");
+        }
+
+        @Override
+        public List<CandidateProfile> listForMatching() {
+            throw new AssertionError("Unexpected call to listForMatching during confirmation");
+        }
     }
 
     private static final class MemoryApplications implements ApplicationRepository {
         private JobApplication current = new JobApplication(42, 7, 81, ACCEPTED);
         private final List<Event> events = new ArrayList<>();
 
-        public JobApplication find(long id) {
-            assertEquals(current.applicationId(), id);
+        @Override
+        public JobApplication find(long applicationId) {
+            assertEquals(current.applicationId(), applicationId);
             return current;
         }
 
-        public long vacancyIdOf(long id) {
-            return find(id).vacancyId();
+        @Override
+        public long vacancyIdOf(long applicationId) {
+            return find(applicationId).vacancyId();
         }
 
-        public void updateStatus(long id, ApplicationStatus status) {
-            current = find(id).withStatus(status);
+        @Override
+        public void updateStatus(long applicationId, ApplicationStatus status) {
+            current = find(applicationId).withStatus(status);
         }
 
-        public void addHistory(long id, ApplicationStatus from, ApplicationStatus to, Actor.Role role, String reason) {
-            events.add(new Event(id, from, to, role, reason));
+        @Override
+        public void addHistory(long applicationId, ApplicationStatus from, ApplicationStatus to,
+                               Actor.Role role, String reason) {
+            events.add(new Event(applicationId, from, to, role, reason));
         }
 
-        public long create(long vacancyId, long candidateId) { throw new UnsupportedOperationException(); }
-        public List<ApplicationDetails> listForVacancy(long id) { throw new UnsupportedOperationException(); }
-        public boolean hasStartedCandidate(long id) { throw new UnsupportedOperationException(); }
-        public List<StatusChange> history(long id) { throw new UnsupportedOperationException(); }
+        @Override
+        public long create(long vacancyId, long candidateId) {
+            throw new AssertionError("Unexpected call to create during confirmation");
+        }
+
+        @Override
+        public List<ApplicationDetails> listForVacancy(long vacancyId) {
+            throw new AssertionError("Unexpected call to listForVacancy during confirmation");
+        }
+
+        @Override
+        public boolean hasStartedCandidate(long vacancyId) {
+            throw new AssertionError("Unexpected call to hasStartedCandidate during confirmation");
+        }
+
+        @Override
+        public List<StatusChange> history(long applicationId) {
+            throw new AssertionError("Unexpected call to history during confirmation");
+        }
     }
 
     private static final class MemoryVacancies implements VacancyRepository {
         private long lockedId;
 
-        public Vacancy lockForUpdate(long id) {
-            lockedId = id;
-            return new Vacancy(id, 5, "Developer", "Java", 1, BigDecimal.TEN, Vacancy.Status.OPEN);
+        @Override
+        public Vacancy lockForUpdate(long vacancyId) {
+            lockedId = vacancyId;
+            return new Vacancy(vacancyId, 5, "Developer", "Java", 1, BigDecimal.TEN, Vacancy.Status.OPEN);
         }
 
-        public boolean companyExists(long id) { throw new UnsupportedOperationException(); }
-        public List<Vacancy> listVisibleTo(Actor actor) { throw new UnsupportedOperationException(); }
-        public Vacancy find(long id) { throw new UnsupportedOperationException(); }
-        public void close(long id) { throw new UnsupportedOperationException(); }
-        public Vacancy create(long id, String title, String spec, int years, BigDecimal salary) {
-            throw new UnsupportedOperationException();
+        @Override
+        public boolean companyExists(long companyId) {
+            throw new AssertionError("Unexpected call to companyExists during confirmation");
+        }
+
+        @Override
+        public List<Vacancy> listVisibleTo(Actor actor) {
+            throw new AssertionError("Unexpected call to listVisibleTo during confirmation");
+        }
+
+        @Override
+        public Vacancy find(long vacancyId) {
+            throw new AssertionError("Unexpected call to find during confirmation");
+        }
+
+        @Override
+        public void close(long vacancyId) {
+            throw new AssertionError("Unexpected call to close during confirmation");
+        }
+
+        @Override
+        public Vacancy create(long companyId, String title, String specialization,
+                              int minExperienceYears, BigDecimal salaryBudgetMax) {
+            throw new AssertionError("Unexpected call to create during confirmation");
         }
     }
 
     private static final class MemoryRelocation implements RelocationRepository {
         private final List<ChecklistItem> items = new ArrayList<>();
 
-        public void createChecklist(long applicationId, List<String> names) {
-            names.forEach(name -> items.add(new ChecklistItem(applicationId, name, false)));
+        @Override
+        public void createChecklist(long applicationId, List<String> itemNames) {
+            itemNames.forEach(name -> items.add(new ChecklistItem(applicationId, name, false)));
         }
 
-        public List<ChecklistItem> findItems(long id) { throw new UnsupportedOperationException(); }
-        public boolean markCompleted(long id, String name) { throw new UnsupportedOperationException(); }
+        @Override
+        public List<ChecklistItem> findItems(long applicationId) {
+            throw new AssertionError("Unexpected call to findItems during confirmation");
+        }
+
+        @Override
+        public boolean markCompleted(long applicationId, String itemName) {
+            throw new AssertionError("Unexpected call to markCompleted during confirmation");
+        }
     }
 }

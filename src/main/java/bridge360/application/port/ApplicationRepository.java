@@ -1,16 +1,14 @@
 package bridge360.application.port;
 
+import bridge360.application.view.ApplicationDetails;
 import bridge360.domain.Actor;
 import bridge360.domain.ApplicationStatus;
-import bridge360.domain.Candidate;
 import bridge360.domain.JobApplication;
 import bridge360.domain.StatusChange;
 
 import java.util.List;
 
 public interface ApplicationRepository {
-    record ApplicationDetails(long applicationId, ApplicationStatus status, Candidate candidate) {}
-
     long create(long vacancyId, long candidateId);
 
     List<ApplicationDetails> listForVacancy(long vacancyId);

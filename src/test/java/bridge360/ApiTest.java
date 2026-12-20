@@ -22,16 +22,16 @@ abstract class ApiTest {
     static final String V1 = """
             {"title":"Java-разработчик","specialization":" Java ","min_experience_years":3,"salary_budget_max":200000}
             """;
-    static final String V2 = """
+    private static final String V2 = """
             {"title":"QA-инженер","specialization":"QA","min_experience_years":2,"salary_budget_max":150000}
             """;
     static final String K1 = """
             {"name":"Иван","specialization":"java","experience_years":4,"salary_expectation":180000}
             """;
-    static final String K2 = """
+    private static final String K2 = """
             {"name":"Анна","specialization":"Java","experience_years":1,"salary_expectation":190000}
             """;
-    static final String K3 = """
+    private static final String K3 = """
             {"name":"Олег","specialization":"QA","experience_years":1,"salary_expectation":230000}
             """;
 

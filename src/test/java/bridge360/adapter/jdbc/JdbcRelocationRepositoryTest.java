@@ -13,7 +13,6 @@ import static org.junit.jupiter.api.Assertions.*;
 class JdbcRelocationRepositoryTest {
     @Test
     void checklistParticipatesInOfferTransactionAndCompletionIsIdempotent() throws Exception {
-        var names = List.of("виза", "жильё", "первичное обустройство", "разрешение на работу");
         try (var connection = DriverManager.getConnection("jdbc:h2:mem:");
              var statement = connection.createStatement();
              var schema = getClass().getResourceAsStream("/db/relocation.sql")) {
@@ -21,6 +20,7 @@ class JdbcRelocationRepositoryTest {
             statement.execute("CREATE TABLE applications (id BIGINT PRIMARY KEY)");
             statement.execute(new String(schema.readAllBytes(), StandardCharsets.UTF_8));
             statement.execute("INSERT INTO applications VALUES (1)");
+            var names = List.of("виза", "жильё", "первичное обустройство", "разрешение на работу");
             var relocation = new JdbcRelocationRepository(new Jdbc(connection));
             assertThrows(StorageException.class, () -> relocation.createChecklist(1, names));
             connection.setAutoCommit(false);

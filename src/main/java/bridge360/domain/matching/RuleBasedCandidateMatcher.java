@@ -1,13 +1,14 @@
 package bridge360.domain.matching;
 
 import bridge360.domain.Text;
+import bridge360.domain.matching.Match.Criterion;
 
 import java.util.Comparator;
 import java.util.List;
 
 public final class RuleBasedCandidateMatcher implements CandidateMatcher {
     @Override
-    public List<Match> match(Requirements vacancy, List<Candidate> candidates) {
+    public List<Match> match(VacancyRequirements vacancy, List<CandidateProfile> candidates) {
         return candidates.stream()
                 .map(candidate -> evaluate(vacancy, candidate))
                 .sorted(Comparator.comparingInt(Match::score).reversed()
@@ -15,14 +16,14 @@ public final class RuleBasedCandidateMatcher implements CandidateMatcher {
                 .toList();
     }
 
-    private static Match evaluate(Requirements vacancy, Candidate candidate) {
+    private static Match evaluate(VacancyRequirements vacancy, CandidateProfile candidate) {
         String actual = Text.stripEdges(candidate.specialization());
         String required = Text.stripEdges(vacancy.specialization());
         boolean specialization = actual.equalsIgnoreCase(required);
         boolean experience = candidate.experienceYears() >= vacancy.minExperienceYears();
         boolean salary = candidate.salaryExpectation().compareTo(vacancy.salaryBudgetMax()) <= 0;
         int score = (specialization ? 1 : 0) + (experience ? 1 : 0) + (salary ? 1 : 0);
-        return new Match(candidate.id(), score,
+        return new Match(candidate.candidateId(), score,
                 new Criterion(specialization, "%s. Специализация кандидата — %s, требуется %s."
                         .formatted(specialization ? "Специализация совпадает" : "Специализация различается",
                                 actual, required)),

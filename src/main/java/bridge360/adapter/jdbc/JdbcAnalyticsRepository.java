@@ -1,6 +1,11 @@
 package bridge360.adapter.jdbc;
 
 import bridge360.application.port.AnalyticsRepository;
+import bridge360.application.view.ApplicationRow;
+import bridge360.application.view.HiringSummary;
+import bridge360.application.view.HiringSummary.ApplicationCounts;
+import bridge360.application.view.HiringSummary.VacancyCounts;
+import bridge360.application.view.VacancyApplicationCount;
 import bridge360.domain.Actor;
 
 import java.util.List;
@@ -12,7 +17,7 @@ record JdbcAnalyticsRepository(Jdbc db) implements AnalyticsRepository {
             """;
 
     @Override
-    public Summary summary(Actor actor) {
+    public HiringSummary summary(Actor actor) {
         return db.first("""
                 SELECT COUNT(DISTINCT CASE WHEN v.status = 'open' THEN v.id END) AS open_count,
                        COUNT(DISTINCT CASE WHEN v.status = 'closed' THEN v.id END) AS closed_count,
@@ -21,7 +26,7 @@ record JdbcAnalyticsRepository(Jdbc db) implements AnalyticsRepository {
                        COUNT(*) FILTER (WHERE a.status = 'rejected') AS rejected,
                        COUNT(*) FILTER (WHERE a.status = 'offer_confirmed') AS offer_confirmed,
                        COUNT(*) FILTER (WHERE a.status = 'started') AS started
-                """ + VISIBLE, row -> new Summary(
+                """ + VISIBLE, row -> new HiringSummary(
                 new VacancyCounts(row.getLong("open_count"), row.getLong("closed_count")),
                 new ApplicationCounts(row.getLong("proposed"), row.getLong("accepted"), row.getLong("rejected"),
                         row.getLong("offer_confirmed"), row.getLong("started"))),

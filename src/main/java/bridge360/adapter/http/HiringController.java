@@ -2,12 +2,11 @@ package bridge360.adapter.http;
 
 import bridge360.application.CandidateService.NewCandidate;
 import bridge360.application.VacancyService.NewVacancy;
-import bridge360.application.port.AnalyticsRepository.ApplicationRow;
+import bridge360.application.view.ApplicationRow;
 import bridge360.domain.Actor;
 import bridge360.domain.HiringAction;
 import com.fasterxml.jackson.annotation.JsonInclude;
 
-import java.util.List;
 import java.util.Locale;
 
 import static bridge360.domain.HiringAction.*;
@@ -79,7 +78,7 @@ public final class HiringController {
         };
     }
 
-    private static String exportApplicationsCsv(List<ApplicationRow> rows) {
+    private static String exportApplicationsCsv(Iterable<ApplicationRow> rows) {
         var csv = new StringBuilder("application_id,candidate_id,status\r\n");
         for (var row : rows) {
             csv.append(row.applicationId()).append(',').append(row.candidateId()).append(',')

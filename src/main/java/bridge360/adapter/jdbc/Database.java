@@ -11,6 +11,7 @@ import java.sql.SQLException;
 import java.util.function.Function;
 
 public final class Database implements Transactions, AutoCloseable {
+    private static final System.Logger LOG = System.getLogger(Database.class.getName());
     private final JdbcConnectionPool pool;
     private boolean initialized;
 
@@ -43,32 +44,40 @@ public final class Database implements Transactions, AutoCloseable {
         try {
             return transaction(connection -> connection.isValid(2));
         } catch (SQLException e) {
-            System.err.println("Database check failed, SQLState=" + e.getSQLState());
+            LOG.log(System.Logger.Level.WARNING, "Database check failed, SQLState={0}", e.getSQLState());
             return false;
         }
     }
 
     @FunctionalInterface
-    public interface Work<T> {
+    interface Work<T> {
         T run(Connection connection) throws SQLException;
     }
 
-    public <T> T transaction(Work<T> work) throws SQLException {
+    <T> T transaction(Work<T> work) throws SQLException {
         try (Connection connection = pool.getConnection()) {
             initialize(connection);
             connection.setAutoCommit(false);
-            try {
-                T result = work.run(connection);
-                connection.commit();
-                return result;
-            } catch (SQLException | RuntimeException | Error failure) {
-                try {
-                    connection.rollback();
-                } catch (SQLException rollbackFailure) {
-                    failure.addSuppressed(rollbackFailure);
-                }
-                throw failure;
-            }
+            return runAndCommit(connection, work);
+        }
+    }
+
+    private static <T> T runAndCommit(Connection connection, Work<T> work) throws SQLException {
+        try {
+            T result = work.run(connection);
+            connection.commit();
+            return result;
+        } catch (SQLException | RuntimeException | Error failure) {
+            rollback(connection, failure);
+            throw failure;
+        }
+    }
+
+    private static void rollback(Connection connection, Throwable failure) {
+        try {
+            connection.rollback();
+        } catch (SQLException rollbackFailure) {
+            failure.addSuppressed(rollbackFailure);
         }
     }
 

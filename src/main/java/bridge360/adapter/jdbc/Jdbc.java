@@ -44,7 +44,7 @@ record Jdbc(Connection connection) {
         }
     }
 
-    public long insert(String query, Object... args) {
+    long insert(String query, Object... args) {
         try (var sql = connection.prepareStatement(query, Statement.RETURN_GENERATED_KEYS)) {
             bind(sql, args);
             sql.executeUpdate();

@@ -2,6 +2,7 @@ package bridge360.adapter.jdbc;
 
 import bridge360.application.port.ApplicationRepository;
 import bridge360.application.port.StorageException;
+import bridge360.application.view.ApplicationDetails;
 import bridge360.domain.Actor;
 import bridge360.domain.ApplicationStatus;
 import bridge360.domain.BusinessException;
@@ -79,14 +80,18 @@ record JdbcApplicationRepository(Jdbc db) implements ApplicationRepository {
         return db.list("""
                 SELECT changed_at, from_status, to_status, actor_role, reason
                 FROM application_history WHERE application_id = ? ORDER BY id
-                """, row -> new StatusChange(row.getObject("changed_at", OffsetDateTime.class).toString(),
-                readStatus(row.getString("from_status")), readStatus(row.getString("to_status")),
-                Actor.Role.valueOf(row.getString("actor_role").toUpperCase(Locale.ROOT)),
-                row.getString("reason")), applicationId);
+                """, row -> {
+                    // Only the first history entry has no previous status.
+                    String previous = row.getString("from_status");
+                    return new StatusChange(row.getObject("changed_at", OffsetDateTime.class).toString(),
+                            previous == null ? null : readStatus(previous), readStatus(row.getString("to_status")),
+                            Actor.Role.valueOf(row.getString("actor_role").toUpperCase(Locale.ROOT)),
+                            row.getString("reason"));
+                }, applicationId);
     }
 
     static ApplicationStatus readStatus(String value) {
-        return value == null ? null : ApplicationStatus.valueOf(value.toUpperCase(Locale.ROOT));
+        return ApplicationStatus.valueOf(value.toUpperCase(Locale.ROOT));
     }
 
     private static String storedStatus(ApplicationStatus status) {

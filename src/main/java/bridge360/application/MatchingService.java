@@ -3,6 +3,8 @@ package bridge360.application;
 import bridge360.application.port.CandidateRepository;
 import bridge360.domain.Actor;
 import bridge360.domain.matching.CandidateMatcher;
+import bridge360.domain.matching.Match;
+import bridge360.domain.matching.VacancyRequirements;
 
 import java.util.List;
 
@@ -19,11 +21,11 @@ public final class MatchingService {
         this.matcher = matcher;
     }
 
-    public List<CandidateMatcher.Match> findMatchingCandidates(long vacancyId) {
+    public List<Match> findMatchingCandidates(long vacancyId) {
         actor.requireRole(Actor.Role.RECRUITER);
         var vacancy = vacancies.getVacancy(vacancyId);
         vacancy.requireOpen();
-        var requirements = new CandidateMatcher.Requirements(vacancy.specialization(),
+        var requirements = new VacancyRequirements(vacancy.specialization(),
                 vacancy.minExperienceYears(), vacancy.salaryBudgetMax());
         return matcher.match(requirements, candidates.listForMatching());
     }

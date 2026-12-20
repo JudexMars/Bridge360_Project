@@ -1,7 +1,7 @@
 package bridge360.application;
 
 import bridge360.application.port.ApplicationRepository;
-import bridge360.application.port.ApplicationRepository.ApplicationDetails;
+import bridge360.application.view.ApplicationDetails;
 import bridge360.domain.Actor;
 import bridge360.domain.BusinessException;
 import bridge360.domain.HiringAction;

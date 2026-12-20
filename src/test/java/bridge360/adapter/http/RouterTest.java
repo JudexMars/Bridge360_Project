@@ -4,6 +4,7 @@ import bridge360.adapter.jdbc.Database;
 import bridge360.application.HiringApplication;
 import bridge360.application.VacancyService.NewVacancy;
 import bridge360.domain.matching.RuleBasedCandidateMatcher;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -28,7 +29,7 @@ class RouterTest {
     private URI base;
     private Database db;
 
-    record Input(int yearsOfExperience) {}
+    private record Input(int yearsOfExperience) {}
 
     @BeforeEach
     void start(@TempDir Path directory) throws Exception {
@@ -115,6 +116,7 @@ class RouterTest {
     }
 
     public static final class BrokenResponse {
+        @JsonProperty("value")
         public String getValue() {
             throw new IllegalStateException("Serialization failed");
         }

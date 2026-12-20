@@ -16,7 +16,7 @@ import com.fasterxml.jackson.databind.type.LogicalType;
 import java.io.IOException;
 import java.util.regex.Pattern;
 
-public record Request(Actor actor, Long id, byte[] payload) {
+record Request(Actor actor, Long id, byte[] payload) {
     private static final Pattern FIELD_NAME = Pattern.compile("[a-zA-Z0-9_]{1,64}");
     static final JsonMapper JSON = JsonMapper.builder()
             .propertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE)
@@ -34,7 +34,7 @@ public record Request(Actor actor, Long id, byte[] payload) {
 
     private record Empty() {}
 
-    public void requireNoFields() {
+    void requireNoFields() {
         requireNoFields(payload);
     }
 
@@ -44,7 +44,7 @@ public record Request(Actor actor, Long id, byte[] payload) {
         }
     }
 
-    public <T> T body(Class<T> type) {
+    <T> T body(Class<T> type) {
         return parse(payload, type);
     }
 
