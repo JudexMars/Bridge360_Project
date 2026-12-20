@@ -1,11 +1,10 @@
 package bridge360;
 
-import bridge360.adapter.jdbc.Database;
 import bridge360.adapter.http.HiringController;
+import bridge360.adapter.http.Router;
+import bridge360.adapter.jdbc.Database;
 import bridge360.application.HiringApplication;
 import bridge360.domain.matching.RuleBasedCandidateMatcher;
-import bridge360.adapter.http.Response;
-import bridge360.adapter.http.Router;
 import com.sun.net.httpserver.HttpServer;
 
 import java.io.IOException;
@@ -13,7 +12,9 @@ import java.net.InetSocketAddress;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-public final class Application {
+public final class Bridge360Server {
+    private Bridge360Server() {}
+
     public static void main(String[] args) throws IOException {
         int port = Integer.parseInt(System.getenv().getOrDefault("BRIDGE360_PORT", "8080"));
         var server = start(port, "jdbc:h2:file:./data/bridge360");
@@ -38,19 +39,21 @@ public final class Application {
         var database = new Database(jdbcUrl);
         var workers = Executors.newFixedThreadPool(4);
         var running = new Running(server, workers, database);
+        boolean started = false;
         try {
             // If H2 is temporarily unavailable, /health will retry.
             database.isReady();
             var router = new Router(new HiringApplication(database, new RuleBasedCandidateMatcher()));
-            router.add("GET", "/me", (services, request) -> Response.ok(request.currentUser()));
             HiringController.register(router);
             server.createContext("/", router);
             server.setExecutor(workers);
             server.start();
+            started = true;
             return running;
-        } catch (RuntimeException failure) {
-            running.stop(0);
-            throw failure;
+        } finally {
+            if (!started) {
+                running.stop(0);
+            }
         }
     }
 }

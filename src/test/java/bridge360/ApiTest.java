@@ -15,7 +15,10 @@ import java.nio.file.Path;
 import static org.junit.jupiter.api.Assertions.*;
 
 abstract class ApiTest {
-    static final int RECRUITER = 0, C1 = 1, C2 = 2;
+    // Fixture IDs follow the assignment: Alpha and Beta, then Ivan, Anna and Oleg.
+    static final int RECRUITER = 0;
+    static final int C1 = 1;
+    static final int C2 = 2;
     static final String V1 = """
             {"title":"Java-разработчик","specialization":" Java ","min_experience_years":3,"salary_budget_max":200000}
             """;
@@ -34,7 +37,7 @@ abstract class ApiTest {
 
     private final HttpClient client = HttpClient.newHttpClient();
     private final ObjectMapper json = new ObjectMapper();
-    private Application.Running server;
+    private Bridge360Server.Running server;
     private URI base;
     @TempDir Path dir;
 
@@ -44,7 +47,7 @@ abstract class ApiTest {
 
     @BeforeEach
     void start() throws Exception {
-        server = Application.start(0, jdbcUrl());
+        server = Bridge360Server.start(0, jdbcUrl());
         base = URI.create("http://127.0.0.1:" + server.port());
     }
 

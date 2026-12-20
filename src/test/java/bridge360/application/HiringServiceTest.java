@@ -1,9 +1,11 @@
 package bridge360.application;
 
 import bridge360.application.port.ApplicationRepository;
+import bridge360.application.port.CandidateRepository;
 import bridge360.application.port.RelocationRepository;
 import bridge360.application.port.VacancyRepository;
 import bridge360.domain.*;
+import bridge360.domain.matching.CandidateMatcher;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -20,7 +22,8 @@ class HiringServiceTest {
         var vacancies = new MemoryVacancies();
         var applications = new MemoryApplications();
         var relocation = new MemoryRelocation();
-        var service = new HiringService(owner, new VacancyService(owner, vacancies), null,
+        var candidates = new CandidateService(owner, new UnusedCandidates());
+        var service = new HiringService(owner, new VacancyService(owner, vacancies), candidates,
                 applications, new RelocationService(owner, relocation));
 
         var result = service.changeStatus(42, HiringAction.CONFIRM_OFFER, null);
@@ -41,6 +44,15 @@ class HiringServiceTest {
     }
 
     private record Event(long id, ApplicationStatus from, ApplicationStatus to, Actor.Role role, String reason) {}
+
+    private static final class UnusedCandidates implements CandidateRepository {
+        public Candidate create(String name, String spec, int years, BigDecimal salary) {
+            throw new UnsupportedOperationException();
+        }
+        public Candidate find(long id) { throw new UnsupportedOperationException(); }
+        public boolean wasProposedTo(long id, long companyId) { throw new UnsupportedOperationException(); }
+        public List<CandidateMatcher.Candidate> listForMatching() { throw new UnsupportedOperationException(); }
+    }
 
     private static final class MemoryApplications implements ApplicationRepository {
         private JobApplication current = new JobApplication(42, 7, 81, ACCEPTED);

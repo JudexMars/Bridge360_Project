@@ -3,7 +3,9 @@ package bridge360.adapter.http;
 import bridge360.application.CandidateService.NewCandidate;
 import bridge360.application.VacancyService.NewVacancy;
 import bridge360.application.port.AnalyticsRepository.ApplicationRow;
+import bridge360.domain.Actor;
 import bridge360.domain.HiringAction;
+import com.fasterxml.jackson.annotation.JsonInclude;
 
 import java.util.List;
 import java.util.Locale;
@@ -13,11 +15,16 @@ import static bridge360.domain.HiringAction.*;
 public final class HiringController {
     private HiringController() {}
 
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private record CurrentUser(Actor.Role role, Long companyId) {}
+
     private record ProposeCandidateRequest(Long candidateId) {}
     private record RejectCandidateRequest(String reason) {}
     private record CompleteItemRequest(String itemName) {}
 
     public static void register(Router router) {
+        router.add("GET", "/me", (services, request) ->
+                Response.ok(new CurrentUser(request.actor().role(), request.actor().companyId())));
         router.add("POST", "/vacancies", (services, request) ->
                 Response.created(services.vacancies().createVacancy(request.body(NewVacancy.class))));
         router.add("GET", "/vacancies", (services, request) ->

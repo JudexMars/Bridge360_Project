@@ -15,7 +15,7 @@ dependencies {
 }
 
 application {
-    mainClass = 'bridge360.Application'
+    mainClass = 'bridge360.Bridge360Server'
 }
 
 tasks.withType(JavaCompile).configureEach {

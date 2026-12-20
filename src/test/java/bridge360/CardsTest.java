@@ -1,5 +1,6 @@
 package bridge360;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -118,11 +119,11 @@ class CardsTest extends ApiTest {
     void bothVacanciesMatchTheAssignmentExamples() throws Exception {
         seed();
         var java = get(RECRUITER, "/vacancies/1/matches", 200);
-        assertEquals(List.of(1, 2, 3), java.findValues("candidate_id").stream().map(n -> n.asInt()).toList());
-        assertEquals(List.of(3, 2, 0), java.findValues("score").stream().map(n -> n.asInt()).toList());
+        assertEquals(List.of(1, 2, 3), java.findValues("candidate_id").stream().map(JsonNode::asInt).toList());
+        assertEquals(List.of(3, 2, 0), java.findValues("score").stream().map(JsonNode::asInt).toList());
         var qa = get(RECRUITER, "/vacancies/2/matches", 200);
-        assertEquals(List.of(1, 3, 2), qa.findValues("candidate_id").stream().map(n -> n.asInt()).toList());
-        assertEquals(List.of(1, 1, 0), qa.findValues("score").stream().map(n -> n.asInt()).toList());
+        assertEquals(List.of(1, 3, 2), qa.findValues("candidate_id").stream().map(JsonNode::asInt).toList());
+        assertEquals(List.of(1, 1, 0), qa.findValues("score").stream().map(JsonNode::asInt).toList());
         for (var match : qa) {
             for (String key : List.of("specialization", "experience", "salary")) {
                 assertTrue(match.get(key).get("met").isBoolean());

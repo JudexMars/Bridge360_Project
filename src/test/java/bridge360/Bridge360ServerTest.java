@@ -14,16 +14,19 @@ import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class ApplicationTest {
+class Bridge360ServerTest {
     @Test
     void aWaitingHandlerDoesNotBlockAnotherHttpRequest(@TempDir Path dir) throws Exception {
-        var server = Application.start(0, "jdbc:h2:file:" + dir.resolve("parallel"));
+        var server = Bridge360Server.start(0, "jdbc:h2:file:" + dir.resolve("parallel"));
         var entered = new CountDownLatch(1);
         var release = new CountDownLatch(1);
         server.http().createContext("/waiting", exchange -> {
             try (exchange) {
                 entered.countDown();
-                release.await(10, TimeUnit.SECONDS);
+                if (!release.await(10, TimeUnit.SECONDS)) {
+                    exchange.sendResponseHeaders(504, -1);
+                    return;
+                }
                 exchange.sendResponseHeaders(204, -1);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
@@ -50,7 +53,7 @@ class ApplicationTest {
     void healthChecksReuseAnH2SessionAndShutdownReleasesIt(@TempDir Path dir) throws Exception {
         String url = "jdbc:h2:file:" + dir.resolve("pool");
         try (var db = DriverManager.getConnection(url); var sql = db.createStatement()) {
-            var server = Application.start(0, url);
+            var server = Bridge360Server.start(0, url);
             String sessions = "SELECT SESSION_ID FROM INFORMATION_SCHEMA.SESSIONS WHERE SESSION_ID <> SESSION_ID()";
             try {
                 int id;
@@ -79,7 +82,7 @@ class ApplicationTest {
     @Test
     void healthChecksDatabaseAndRejectsOtherPathsAndMethods(@TempDir Path dir) throws Exception {
         String url = "jdbc:h2:file:" + dir.resolve("test");
-        var server = Application.start(0, url);
+        var server = Bridge360Server.start(0, url);
         try {
             var client = HttpClient.newHttpClient();
             var uri = URI.create("http://127.0.0.1:" + server.port() + "/health");
@@ -101,7 +104,7 @@ class ApplicationTest {
 
     @Test
     void healthFailsWhenDatabaseDoesNotExist(@TempDir Path dir) throws Exception {
-        var server = Application.start(0, "jdbc:h2:file:" + dir.resolve("missing") + ";IFEXISTS=TRUE");
+        var server = Bridge360Server.start(0, "jdbc:h2:file:" + dir.resolve("missing") + ";IFEXISTS=TRUE");
         try {
             var uri = URI.create("http://127.0.0.1:" + server.port() + "/health");
             var request = HttpRequest.newBuilder(uri).build();
@@ -115,7 +118,7 @@ class ApplicationTest {
 
     @Test
     void resolvesOnlyKnownRolesAndCompanies(@TempDir Path dir) throws Exception {
-        var server = Application.start(0, "jdbc:h2:file:" + dir.resolve("roles"));
+        var server = Bridge360Server.start(0, "jdbc:h2:file:" + dir.resolve("roles"));
         try {
             var client = HttpClient.newHttpClient();
             var uri = URI.create("http://127.0.0.1:" + server.port() + "/me");

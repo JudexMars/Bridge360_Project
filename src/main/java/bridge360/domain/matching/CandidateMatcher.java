@@ -3,6 +3,7 @@ package bridge360.domain.matching;
 import java.math.BigDecimal;
 import java.util.List;
 
+@FunctionalInterface
 public interface CandidateMatcher {
     /** All candidates ordered by descending score, then ascending candidate ID. */
     List<Match> match(Requirements vacancy, List<Candidate> candidates);

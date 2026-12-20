@@ -14,9 +14,10 @@ import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.fasterxml.jackson.databind.type.LogicalType;
 
 import java.io.IOException;
-import java.util.Map;
+import java.util.regex.Pattern;
 
 public record Request(Actor actor, Long id, byte[] payload) {
+    private static final Pattern FIELD_NAME = Pattern.compile("[a-zA-Z0-9_]{1,64}");
     static final JsonMapper JSON = JsonMapper.builder()
             .propertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE)
             .enable(EnumFeature.WRITE_ENUMS_TO_LOWERCASE)
@@ -30,10 +31,6 @@ public record Request(Actor actor, Long id, byte[] payload) {
                     .setCoercion(CoercionInputShape.Float, CoercionAction.Fail)
                     .setCoercion(CoercionInputShape.Boolean, CoercionAction.Fail))
             .build();
-
-    public Object currentUser() {
-        return actor.role() == Actor.Role.RECRUITER ? Map.of("role", actor.role()) : actor;
-    }
 
     private record Empty() {}
 
@@ -60,7 +57,8 @@ public record Request(Actor actor, Long id, byte[] payload) {
             return value;
         } catch (UnrecognizedPropertyException e) {
             String name = e.getPropertyName();
-            throw new ApiException(400, name.matches("[a-zA-Z0-9_]{1,64}") ? "Unknown field " + name : "Unknown field");
+            throw new ApiException(400, FIELD_NAME.matcher(name).matches()
+                    ? "Unknown field " + name : "Unknown field");
         } catch (MismatchedInputException e) {
             String field = e.getPath().isEmpty() ? null : e.getPath().get(0).getFieldName();
             throw new ApiException(400, field == null ? "Expected one JSON object" : "Invalid value for " + field);

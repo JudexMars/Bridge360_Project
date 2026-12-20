@@ -15,7 +15,7 @@ public final class RuleBasedCandidateMatcher implements CandidateMatcher {
                 .toList();
     }
 
-    private Match evaluate(Requirements vacancy, Candidate candidate) {
+    private static Match evaluate(Requirements vacancy, Candidate candidate) {
         String actual = Text.stripEdges(candidate.specialization());
         String required = Text.stripEdges(vacancy.specialization());
         boolean specialization = actual.equalsIgnoreCase(required);

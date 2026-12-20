@@ -9,10 +9,10 @@ final class ActorResolver {
 
     static Actor resolve(Headers headers) {
         String role = required(headers, "X-Role");
-        if (role.equals("recruiter")) {
+        if ("recruiter".equals(role)) {
             return new Actor(Role.RECRUITER, null);
         }
-        if (!role.equals("company")) {
+        if (!"company".equals(role)) {
             throw new ApiException(400, "X-Role must be recruiter or company");
         }
 
