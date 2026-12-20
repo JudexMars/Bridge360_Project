@@ -1,7 +1,7 @@
 package bridge360.adapter.http;
 
 record Response(int status, Object body) {
-    public Response {
+    Response {
         if (status != 200 && status != 201) {
             throw new IllegalArgumentException("Throw an exception for errors so the transaction rolls back");
         }

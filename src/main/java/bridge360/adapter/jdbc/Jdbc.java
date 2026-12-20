@@ -13,6 +13,9 @@ import java.util.Optional;
 
 /** A request-scoped view of the connection owned by Database.transaction. */
 record Jdbc(Connection connection) {
+    // Most reads are short lists such as status histories and relocation items.
+    private static final int INITIAL_ROW_CAPACITY = 4;
+
     @FunctionalInterface
     public interface Row<T> {
         T read(ResultSet row) throws SQLException;
@@ -22,7 +25,7 @@ record Jdbc(Connection connection) {
         try (var sql = connection.prepareStatement(query)) {
             bind(sql, args);
             try (var rows = sql.executeQuery()) {
-                List<T> result = new ArrayList<>();
+                List<T> result = new ArrayList<>(INITIAL_ROW_CAPACITY);
                 while (rows.next()) {
                     result.add(mapper.read(rows));
                 }

@@ -31,11 +31,11 @@ class TransitionMatrixTest extends ApiTest {
         var before = snapshot(status);
         for (var action : ACTIONS) {
             for (int actor : List.of(C1, C2, RECRUITER)) {
-                if (actor == action.actor() && status.equals(action.from())) {
-                    continue;
+                boolean wrongActor = actor != action.actor();
+                if (wrongActor || !status.equals(action.from())) {
+                    post(actor, APPLICATION + action.path(), action.body(), wrongActor ? 403 : 409);
+                    assertEquals(before, snapshot(status), status + " " + action.path() + " actor=" + actor);
                 }
-                post(actor, APPLICATION + action.path(), action.body(), actor == action.actor() ? 409 : 403);
-                assertEquals(before, snapshot(status), status + " " + action.path() + " actor=" + actor);
             }
         }
     }

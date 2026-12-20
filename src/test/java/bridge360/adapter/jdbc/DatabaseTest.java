@@ -143,7 +143,7 @@ class DatabaseTest {
                 """);
     }
 
-    private void confirmOffer(Connection connection) throws SQLException {
+    private static void confirmOffer(Connection connection) throws SQLException {
         try (var sql = connection.createStatement()) {
             sql.executeUpdate("UPDATE applications SET status = 'offer_confirmed' WHERE id = 1");
             sql.executeUpdate("""
@@ -163,7 +163,7 @@ class DatabaseTest {
         assertEquals(state, error.getSQLState());
     }
 
-    private String scalar(Connection connection, String query) throws SQLException {
+    private static String scalar(Connection connection, String query) throws SQLException {
         try (var sql = connection.createStatement(); var rows = sql.executeQuery(query)) {
             assertTrue(rows.next());
             return rows.getString(1);

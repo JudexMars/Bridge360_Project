@@ -78,7 +78,7 @@ class HiringServiceTest {
 
     private static final class MemoryApplications implements ApplicationRepository {
         private JobApplication current = new JobApplication(42, 7, 81, ACCEPTED);
-        private final List<Event> events = new ArrayList<>();
+        private final List<Event> events = new ArrayList<>(1);
 
         @Override
         public JobApplication find(long applicationId) {
@@ -160,7 +160,7 @@ class HiringServiceTest {
     }
 
     private static final class MemoryRelocation implements RelocationRepository {
-        private final List<ChecklistItem> items = new ArrayList<>();
+        private final List<ChecklistItem> items = new ArrayList<>(4);
 
         @Override
         public void createChecklist(long applicationId, List<String> itemNames) {
