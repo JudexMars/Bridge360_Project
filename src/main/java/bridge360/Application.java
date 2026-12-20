@@ -1,9 +1,11 @@
 package bridge360;
 
-import bridge360.db.Database;
-import bridge360.hiring.HiringApi;
-import bridge360.http.Response;
-import bridge360.http.Router;
+import bridge360.adapter.jdbc.Database;
+import bridge360.adapter.http.HiringController;
+import bridge360.application.HiringApplication;
+import bridge360.domain.matching.RuleBasedCandidateMatcher;
+import bridge360.adapter.http.Response;
+import bridge360.adapter.http.Router;
 import com.sun.net.httpserver.HttpServer;
 
 import java.io.IOException;
@@ -39,9 +41,9 @@ public final class Application {
         try {
             // If H2 is temporarily unavailable, /health will retry.
             database.isReady();
-            var router = new Router(database);
-            router.add("GET", "/me", (connection, request) -> Response.ok(request.currentUser()));
-            HiringApi.register(router);
+            var router = new Router(new HiringApplication(database, new RuleBasedCandidateMatcher()));
+            router.add("GET", "/me", (services, request) -> Response.ok(request.currentUser()));
+            HiringController.register(router);
             server.createContext("/", router);
             server.setExecutor(workers);
             server.start();
