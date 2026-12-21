@@ -2,6 +2,7 @@ package bridge360;
 
 import bridge360.adapter.http.HiringController;
 import bridge360.adapter.http.Router;
+import bridge360.adapter.http.WorkspaceHandler;
 import bridge360.adapter.jdbc.Database;
 import bridge360.application.HiringApplication;
 import bridge360.domain.matching.RuleBasedCandidateMatcher;
@@ -19,7 +20,7 @@ public final class Bridge360Server {
         int port = Integer.parseInt(System.getenv().getOrDefault("BRIDGE360_PORT", "8080"));
         var server = start(port, "jdbc:h2:file:./data/bridge360");
         Runtime.getRuntime().addShutdownHook(new Thread(() -> server.stop(1)));
-        System.out.println("http://127.0.0.1:" + server.port() + "/health");
+        System.out.println("http://127.0.0.1:" + server.port() + "/ui/");
     }
 
     record Running(HttpServer http, ExecutorService workers, Database database) {
@@ -46,6 +47,7 @@ public final class Bridge360Server {
             var router = new Router(new HiringApplication(database, new RuleBasedCandidateMatcher()));
             HiringController.register(router);
             server.createContext("/", router);
+            server.createContext("/ui/", new WorkspaceHandler());
             server.setExecutor(workers);
             server.start();
             started = true;
