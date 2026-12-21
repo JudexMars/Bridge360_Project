@@ -1,6 +1,6 @@
 # REST API Bridge360
 
-[Запуск](../README.md) · [OpenAPI](../doc/openapi.yaml) · [Переходы и модель данных](architecture.md)
+[Запуск](../README.md) · [OpenAPI](openapi.yaml) · [Переходы и модель данных](architecture.md)
 
 Базовый адрес `http://127.0.0.1:8080` (порт задаётся переменной `BRIDGE360_PORT`). Используйте UTF-8 и
 `Content-Type: application/json` для запросов с JSON. В пути `{id}` обозначает положительный числовой ID ресурса,
