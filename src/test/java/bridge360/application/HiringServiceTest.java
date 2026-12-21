@@ -14,7 +14,6 @@ import bridge360.domain.HiringAction;
 import bridge360.domain.JobApplication;
 import bridge360.domain.StatusChange;
 import bridge360.domain.Vacancy;
-import bridge360.domain.matching.CandidateProfile;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -71,7 +70,7 @@ class HiringServiceTest {
         }
 
         @Override
-        public List<CandidateProfile> listForMatching() {
+        public List<Candidate> listForMatching() {
             throw new AssertionError("Unexpected call to listForMatching during confirmation");
         }
     }

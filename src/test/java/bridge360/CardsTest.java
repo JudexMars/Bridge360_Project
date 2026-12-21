@@ -117,6 +117,13 @@ class CardsTest extends ApiTest {
     }
 
     @Test
+    void wholeSalariesArePlainJsonNumbers() throws Exception {
+        seed();
+        assertTrue(send(C1, "GET", "/vacancies/1", "").body().matches(".*\"salary_budget_max\":200000[,}].*"));
+        assertTrue(send(RECRUITER, "GET", "/candidates/1", "").body().matches(".*\"salary_expectation\":180000[,}].*"));
+    }
+
+    @Test
     void bothVacanciesMatchTheAssignmentExamples() throws Exception {
         seed();
         var java = get(RECRUITER, "/vacancies/1/matches", 200);
@@ -125,6 +132,7 @@ class CardsTest extends ApiTest {
         var qa = get(RECRUITER, "/vacancies/2/matches", 200);
         assertEquals(List.of(1, 3, 2), qa.findValues("candidate_id").stream().map(JsonNode::asInt).toList());
         assertEquals(List.of(1, 1, 0), qa.findValues("score").stream().map(JsonNode::asInt).toList());
+        assertEquals(List.of("Иван", "Олег", "Анна"), qa.findValuesAsText("name"));
         for (var match : qa) {
             for (String key : List.of("specialization", "experience", "salary")) {
                 assertTrue(match.get(key).get("met").isBoolean());

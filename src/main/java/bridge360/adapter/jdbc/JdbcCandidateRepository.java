@@ -3,7 +3,6 @@ package bridge360.adapter.jdbc;
 import bridge360.application.port.CandidateRepository;
 import bridge360.domain.BusinessException;
 import bridge360.domain.Candidate;
-import bridge360.domain.matching.CandidateProfile;
 
 import java.math.BigDecimal;
 import java.sql.ResultSet;
@@ -35,10 +34,9 @@ record JdbcCandidateRepository(Jdbc db) implements CandidateRepository {
     }
 
     @Override
-    public List<CandidateProfile> listForMatching() {
-        return db.list("SELECT id, specialization, experience_years, salary_expectation FROM candidates",
-                row -> new CandidateProfile(row.getLong("id"), row.getString("specialization"),
-                        row.getInt("experience_years"), row.getBigDecimal("salary_expectation")));
+    public List<Candidate> listForMatching() {
+        return db.list("SELECT id, name, specialization, experience_years, salary_expectation FROM candidates",
+                JdbcCandidateRepository::readCandidate);
     }
 
     static Candidate readCandidate(ResultSet row) throws SQLException {

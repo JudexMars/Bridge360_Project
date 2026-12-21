@@ -1,7 +1,6 @@
 package bridge360.application.port;
 
 import bridge360.domain.Candidate;
-import bridge360.domain.matching.CandidateProfile;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -13,5 +12,5 @@ public interface CandidateRepository {
 
     boolean wasProposedTo(long candidateId, long companyId);
 
-    List<CandidateProfile> listForMatching();
+    List<Candidate> listForMatching();
 }

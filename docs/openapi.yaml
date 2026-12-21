@@ -434,9 +434,10 @@ components:
         explanation: { type: string }
     Match:
       type: object
-      required: [candidate_id, score, specialization, experience, salary]
+      required: [candidate_id, name, score, specialization, experience, salary]
       properties:
         candidate_id: { type: integer, format: int64, minimum: 1 }
+        name: { type: string }
         score: { type: integer, minimum: 0, maximum: 3 }
         specialization: { $ref: '#/components/schemas/Criterion' }
         experience: { $ref: '#/components/schemas/Criterion' }
